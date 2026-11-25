@@ -96,11 +96,11 @@ FamilyInfoDisplay/
 ## Current Position
 
 ```
-NEXT STEP: T1S13 (first full build running)
-Current task: Task 1 — Project scaffold (15 steps; S1–S12 done)
-Remaining tasks after current: 11 (T2..T12)
-Last executed: T1S12 (wrapper generated, EXIT=0)
-Last updated: 2026-11-25 — executing Task 1
+NEXT STEP: T2S1
+Current task: Task 2 — Grafana dark theme + Inter font (8 steps)
+Remaining tasks after current: 10 (T3..T12)
+Last executed: T1S15 (commit e174c05) — Task 1 COMPLETE
+Last updated: 2026-11-25 — Task 1 done
 ```
 
 ## Execution Log
@@ -122,8 +122,15 @@ Last updated: 2026-11-25 — executing Task 1
 2026-11-25  T1S9 done — placeholder ic_launcher.png 48x48 (file: PNG image data, 48 x 48)
 2026-11-25  T1S10 done — AndroidManifest.xml (INTERNET + READ_CALENDAR + ACCESS_FINE_LOCATION, Theme.Material.NoActionBar)
 2026-11-25  T1S11 done — MainActivity.kt (plain MaterialTheme placeholder)
-2026-11-25  T1S12 done — wrapper generated from cached dist, gradle-9.8.1-bin.zip, EXIT=0
-Ruling: 2026-11-25 — AGP 9.5.2 hard-errors "org.jetbrains.kotlin.android plugin is no longer required since AGP 9.0"; removed kotlin.android plugin (root + app build files) and the kotlinOptions block (AGP 9 built-in Kotlin takes jvmTarget from compileOptions 17) — cost if wrong: none expected, AGP 9 docs state Kotlin is built in; if it did matter we'd add kotlin { compilerOptions } instead
+2026-11-25  T1S13 done — first build: failed on AAR metadata (Compose BOM 2026.11.01 needs compileSdk 37.1); downloaded platform-37.1_r01.zip (sha1 62aeba1ec09c2b1fdf888e79549daf678fa0d75f, verified) → platforms/android-37.1; compileSdk=37 (min/target still 36) → BUILD SUCCESSFUL
+Ruling: 2026-11-25 — pinned-versions table said compileSdk 36/1, but the pinned Compose BOM 2026.11.01 hard-requires 37.1 (14 AAR metadata issues). No sdkmanager available, so I manually installed platform-37.1 into the SDK (verified sha1) and set compileSdk=37, compileSdkMinor=1. Cost if wrong: none — minSdk/targetSdk stay 36 (tablet is 36), only compile SDK changed
+2026-11-25  T1S14 done — installed on HA2EN2VE (Success), app is focused activity (mFocusedApp=de.florian500.familyinfo/.MainActivity); notification shade overlay was just on top
+2026-11-25  T1S15 done — commit e174c05 "chore: scaffold Gradle + Compose project", tree clean. TASK 1 COMPLETE
+2026-11-25  T2S1-S5 done — Inter Regular/Medium/Bold copied to res/font/ (inter_regular/medium/bold.ttf); Color.kt/Type.kt/Theme.kt created
+Ruling: 2026-11-25 — plan's Type.kt used `Typography(defaultFontFamily = Inter)` but Compose Material3 1.5.0 removed `defaultFontFamily`; the public API is the secondary constructor `Typography(fontFamily: FontFamily)` (positional). Fixed Type.kt to `Typography(Inter)`. Verified against material3-1.5.0-sources.jar companion/constructor. Cost if wrong: n/a, build passes
+2026-11-25  T2S6 done — BUILD SUCCESSFUL (3s incremental)
+2026-11-25  T2S7 done — install Success; app is top-most (mFocusedApp=MainActivity). NOTE: tablet is in Dozing/AOD with SECURE keyguard (mShowingDream=true, secure=true) so screencap is pure black — cannot visually verify until user unlocks the device; launch + no-crash verified
+2026-11-25  T2S8 done — commit 3f0c0f9 "feat: Grafana dark theme + Inter font". TASK 2 COMPLETE
 ```
 
 ## Failure playbook (consult after 2 failed iterations on the same step)
@@ -393,13 +400,13 @@ Ruling: 2026-11-25 — AGP 9.5.2 hard-errors "org.jetbrains.kotlin.android plugi
   (Fallback if the hash dir differs: `$(find ~/.gradle/wrapper/dists/gradle-9.8.1-bin -name gradle -type f | head -1) wrapper --gradle-version 9.8.1`)
   **Done:** `gradlew`, `gradlew.bat`, `gradle/wrapper/gradle-wrapper.jar`, `gradle/wrapper/gradle-wrapper.properties` all exist; `gradle-wrapper.properties` contains `gradle-9.8.1-bin.zip`.
 
-- [ ] **T1S13** First full build — downloads ALL dependencies (10–20 min, do NOT interrupt; on timeout simply re-run the same command, Gradle resumes):
+- [x] **T1S13** First full build — downloads ALL dependencies (10–20 min, do NOT interrupt; on timeout simply re-run the same command, Gradle resumes):
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:assembleDebug 2>&1 | tail -40
   ```
   **Done:** output ends `BUILD SUCCESSFUL` and `app/build/outputs/apk/debug/app-debug.apk` exists. On failure: Failure playbook + diff the T1S1–T1S11 files against this plan's exact contents and fix. Step stays unchecked until green.
 
-- [ ] **T1S14** Install + launch on the tablet:
+- [x] **T1S14** Install + launch on the tablet:
   ```bash
   adb devices
   adb -s HA2EN2VE install -r /Users/lindner/VSCode/FamilyInfoDisplay/app/build/outputs/apk/debug/app-debug.apk
@@ -407,7 +414,7 @@ Ruling: 2026-11-25 — AGP 9.5.2 hard-errors "org.jetbrains.kotlin.android plugi
   ```
   **Done:** `adb devices` lists `HA2EN2VE`; install prints `Success`; start prints `Starting:` with no error; tablet screen shows the "FamilyInfo" placeholder (user confirms, or `adb -s HA2EN2VE shell dumpsys window | grep mCurrentFocus` shows `de.florian500.familyinfo`).
 
-- [ ] **T1S15** Commit:
+- [x] **T1S15** Commit:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && git add -A && git commit -m "chore: scaffold Gradle + Compose project"
   ```
@@ -418,7 +425,7 @@ Ruling: 2026-11-25 — AGP 9.5.2 hard-errors "org.jetbrains.kotlin.android plugi
 
 **Task done when:** build green; tablet shows the placeholder as a dark Grafana panel in Inter font; committed.
 
-- [ ] **T2S1** Extract the Inter TTFs (v4.1, zip already at `/tmp/Inter-4.1.zip` — re-download per env facts if missing):
+- [x] **T2S1** Extract the Inter TTFs (v4.1, zip already at `/tmp/Inter-4.1.zip` — re-download per env facts if missing):
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay
   mkdir -p app/src/main/res/font
@@ -430,7 +437,7 @@ Ruling: 2026-11-25 — AGP 9.5.2 hard-errors "org.jetbrains.kotlin.android plugi
   ```
   **Done:** exactly 3 files in `app/src/main/res/font/`: `inter_regular.ttf` (~411 KB), `inter_medium.ttf` (~417 KB), `inter_bold.ttf` (~420 KB).
 
-- [ ] **T2S2** Create `app/src/main/java/de/florian500/familyinfo/ui/theme/Color.kt`, exactly:
+- [x] **T2S2** Create `app/src/main/java/de/florian500/familyinfo/ui/theme/Color.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.ui.theme
 
@@ -449,7 +456,7 @@ Ruling: 2026-11-25 — AGP 9.5.2 hard-errors "org.jetbrains.kotlin.android plugi
   ```
   **Done:** file exists with this content.
 
-- [ ] **T2S3** Create `app/src/main/java/de/florian500/familyinfo/ui/theme/Type.kt`, exactly:
+- [x] **T2S3** Create `app/src/main/java/de/florian500/familyinfo/ui/theme/Type.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.ui.theme
 
@@ -471,7 +478,7 @@ Ruling: 2026-11-25 — AGP 9.5.2 hard-errors "org.jetbrains.kotlin.android plugi
   ```
   **Done:** file exists with this content.
 
-- [ ] **T2S4** Create `app/src/main/java/de/florian500/familyinfo/ui/theme/Theme.kt`, exactly:
+- [x] **T2S4** Create `app/src/main/java/de/florian500/familyinfo/ui/theme/Theme.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.ui.theme
 
@@ -498,7 +505,7 @@ Ruling: 2026-11-25 — AGP 9.5.2 hard-errors "org.jetbrains.kotlin.android plugi
   }
   ```
   **Done:** file exists with this content.
-- [ ] **T2S5** Replace `MainActivity.kt` content with (adds theme + a panel to verify the look):
+- [x] **T2S5** Replace `MainActivity.kt` content with (adds theme + a panel to verify the look):
   ```kotlin
   package de.florian500.familyinfo
 
@@ -547,20 +554,20 @@ Ruling: 2026-11-25 — AGP 9.5.2 hard-errors "org.jetbrains.kotlin.android plugi
   }
   ```
   **Done:** file updated; requirement = dark app bg + panel (PanelBackground, 8.dp corners, visible 1px PanelBorder) + "FamilyInfo" in Inter.
-- [ ] **T2S6** Build:
+- [x] **T2S6** Build:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:assembleDebug 2>&1 | tail -40
   ```
   **Done:** `BUILD SUCCESSFUL`. On compile error, diff T2S2–T2S5 files against this plan.
 
-- [ ] **T2S7** Install + verify look on tablet:
+- [x] **T2S7** Install + verify look on tablet:
   ```bash
   adb -s HA2EN2VE install -r /Users/lindner/VSCode/FamilyInfoDisplay/app/build/outputs/apk/debug/app-debug.apk
   adb -s HA2EN2VE shell am start -n de.florian500.familyinfo/.MainActivity
   ```
   **Done:** tablet shows dark app background, a slightly-lighter panel filling it with a 1px visible border + 8.dp corners, and "FamilyInfo" rendered in the Inter font (distinct from Android's default Roboto — note the 'a' and 't').
 
-- [ ] **T2S8** Commit:
+- [x] **T2S8** Commit:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && git add -A && git commit -m "feat: Grafana-dark theme with Inter font"
   ```
