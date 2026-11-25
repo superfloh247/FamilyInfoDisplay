@@ -96,11 +96,11 @@ FamilyInfoDisplay/
 ## Current Position
 
 ```
-NEXT STEP: T1S1
-Current task: Task 1 — Project scaffold (15 steps)
+NEXT STEP: T1S13 (first full build running)
+Current task: Task 1 — Project scaffold (15 steps; S1–S12 done)
 Remaining tasks after current: 11 (T2..T12)
-Last executed: none (verified 2026-11-23: HEAD=b7a6c57, no scaffold on disk — prior context's "Task 1 done @ 7f9344e" is not in this repo)
-Last updated: 2026-11-23 — plan v3: Tasks 11+12 + T10S5-S7 added; counts fixed; repo state re-verified
+Last executed: T1S12 (wrapper generated, EXIT=0)
+Last updated: 2026-11-25 — executing Task 1
 ```
 
 ## Execution Log
@@ -111,6 +111,19 @@ Last updated: 2026-11-23 — plan v3: Tasks 11+12 + T10S5-S7 added; counts fixed
 2026-11-22  plan v2 written — atomic steps, exact file contents, version pins; nothing executed yet
 2026-11-23  plan v3 — Tasks 11 (About + license files) & 12 (icon + final verification) added; T10S5-S7 added; lifecycleScope import fixed in T8S6/T10S4
 2026-11-23  repo verified: HEAD=b7a6c57 (approved spec) — Task 1 NOT executed in this worktree (no app/src, no gradlew, no .gitignore; commit 7f9344e from earlier context does not exist here) → resume at T1S1
+2026-11-25  T1S1 done — settings.gradle.kts created exactly per plan
+2026-11-25  T1S2 done — build.gradle.kts created (kotlin.android alias removed, see Ruling)
+2026-11-25  T1S3 done — gradle.properties created exactly per plan
+2026-11-25  T1S4 done — local.properties created (sdk.dir)
+2026-11-25  T1S5 done — .gitignore created; git add -A safe
+2026-11-25  T1S6 done — gradle/libs.versions.toml created exactly per plan
+2026-11-25  T1S7 done — app/build.gradle.kts rewritten (kotlin.android + kotlinOptions removed, see Ruling)
+2026-11-25  T1S8 done — strings.xml (app_name)
+2026-11-25  T1S9 done — placeholder ic_launcher.png 48x48 (file: PNG image data, 48 x 48)
+2026-11-25  T1S10 done — AndroidManifest.xml (INTERNET + READ_CALENDAR + ACCESS_FINE_LOCATION, Theme.Material.NoActionBar)
+2026-11-25  T1S11 done — MainActivity.kt (plain MaterialTheme placeholder)
+2026-11-25  T1S12 done — wrapper generated from cached dist, gradle-9.8.1-bin.zip, EXIT=0
+Ruling: 2026-11-25 — AGP 9.5.2 hard-errors "org.jetbrains.kotlin.android plugin is no longer required since AGP 9.0"; removed kotlin.android plugin (root + app build files) and the kotlinOptions block (AGP 9 built-in Kotlin takes jvmTarget from compileOptions 17) — cost if wrong: none expected, AGP 9 docs state Kotlin is built in; if it did matter we'd add kotlin { compilerOptions } instead
 ```
 
 ## Failure playbook (consult after 2 failed iterations on the same step)
@@ -133,7 +146,7 @@ Last updated: 2026-11-23 — plan v3: Tasks 11+12 + T10S5-S7 added; counts fixed
 
 **Task done when:** `./gradlew :app:assembleDebug` is green, `app/build/outputs/apk/debug/app-debug.apk` exists, app installs and launches on tablet, everything committed.
 
-- [ ] **T1S1** Create `settings.gradle.kts` (repo root), exactly:
+- [x] **T1S1** Create `settings.gradle.kts` (repo root), exactly:
   ```kotlin
   pluginManagement {
       repositories {
@@ -156,7 +169,7 @@ Last updated: 2026-11-23 — plan v3: Tasks 11+12 + T10S5-S7 added; counts fixed
   ```
   **Done:** file exists with exactly this content.
 
-- [ ] **T1S2** Create `build.gradle.kts` (repo root), exactly:
+- [x] **T1S2** Create `build.gradle.kts` (repo root), exactly:
   ```kotlin
   plugins {
       alias(libs.plugins.android.application) apply false
@@ -167,7 +180,7 @@ Last updated: 2026-11-23 — plan v3: Tasks 11+12 + T10S5-S7 added; counts fixed
   ```
   **Done:** file exists with exactly this content.
 
-- [ ] **T1S3** Create `gradle.properties` (repo root), exactly:
+- [x] **T1S3** Create `gradle.properties` (repo root), exactly:
   ```
   android.useAndroidX=true
   org.gradle.jvmargs=-Xmx2g
@@ -175,13 +188,13 @@ Last updated: 2026-11-23 — plan v3: Tasks 11+12 + T10S5-S7 added; counts fixed
   ```
   **Done:** file exists with exactly this content.
 
-- [ ] **T1S4** Create `local.properties` (repo root), exactly:
+- [x] **T1S4** Create `local.properties` (repo root), exactly:
   ```
   sdk.dir=/Users/lindner/Library/Android/sdk
   ```
   **Done:** file exists with exactly this content. (Never committed — .gitignore covers it.)
 
-- [ ] **T1S5** Create `.gitignore` (repo root), exactly:
+- [x] **T1S5** Create `.gitignore` (repo root), exactly:
   ```
   .gradle/
   local.properties
@@ -193,7 +206,7 @@ Last updated: 2026-11-23 — plan v3: Tasks 11+12 + T10S5-S7 added; counts fixed
   .DS_Store
   ```
   **Done:** file exists; `git add -A` is safe from now on.
-- [ ] **T1S6** Create `gradle/libs.versions.toml` (version catalog), exactly:
+- [x] **T1S6** Create `gradle/libs.versions.toml` (version catalog), exactly:
   ```toml
   [versions]
   agp = "9.5.2"
@@ -233,7 +246,7 @@ Last updated: 2026-11-23 — plan v3: Tasks 11+12 + T10S5-S7 added; counts fixed
   kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
   ```
   **Done:** file exists at `gradle/libs.versions.toml`.
-- [ ] **T1S7** Rewrite `app/build.gradle.kts` (replace the stub entirely), exactly:
+- [x] **T1S7** Rewrite `app/build.gradle.kts` (replace the stub entirely), exactly:
   ```kotlin
   plugins {
       alias(libs.plugins.android.application)
@@ -293,7 +306,7 @@ Last updated: 2026-11-23 — plan v3: Tasks 11+12 + T10S5-S7 added; counts fixed
   }
   ```
   **Done:** file exists with exactly this content. (If AGP 9.5.2/Kotlin 2.4.21 rejects `kotlinOptions`, use `kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }` in the module build file instead, Ruling line — only on error.)
-- [ ] **T1S8** Create `app/src/main/res/values/strings.xml`, exactly:
+- [x] **T1S8** Create `app/src/main/res/values/strings.xml`, exactly:
   ```xml
   <?xml version="1.0" encoding="utf-8"?>
   <resources>
@@ -302,7 +315,7 @@ Last updated: 2026-11-23 — plan v3: Tasks 11+12 + T10S5-S7 added; counts fixed
   ```
   **Done:** file exists with this content.
 
-- [ ] **T1S9** Create the placeholder launcher icon (proper icon comes in Task 12, T12S1):
+- [x] **T1S9** Create the placeholder launcher icon (proper icon comes in Task 12, T12S1):
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay
   mkdir -p app/src/main/res/mipmap-mdpi
@@ -319,7 +332,7 @@ Last updated: 2026-11-23 — plan v3: Tasks 11+12 + T10S5-S7 added; counts fixed
   ```
   **Done:** `file` prints "PNG image data, 48 x 48".
 
-- [ ] **T1S10** Create `app/src/main/AndroidManifest.xml`, exactly:
+- [x] **T1S10** Create `app/src/main/AndroidManifest.xml`, exactly:
   ```xml
   <?xml version="1.0" encoding="utf-8"?>
   <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -348,7 +361,7 @@ Last updated: 2026-11-23 — plan v3: Tasks 11+12 + T10S5-S7 added; counts fixed
   ```
   (Theme = framework `Theme.Material.NoActionBar` so the manifest needs no dependency; Task 12 sets landscape + keep-screen-on on this same file.)
   **Done:** file exists with this content.
-- [ ] **T1S11** Create `app/src/main/java/de/florian500/familyinfo/MainActivity.kt`, exactly:
+- [x] **T1S11** Create `app/src/main/java/de/florian500/familyinfo/MainActivity.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo
 
@@ -372,7 +385,7 @@ Last updated: 2026-11-23 — plan v3: Tasks 11+12 + T10S5-S7 added; counts fixed
   (Plain `MaterialTheme` for now — replaced by `FamilyInfoTheme` in T2S5.)
   **Done:** file exists with this content.
 
-- [ ] **T1S12** Generate the Gradle wrapper from the cached dist (no download):
+- [x] **T1S12** Generate the Gradle wrapper from the cached dist (no download):
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay
   /Users/lindner/.gradle/wrapper/dists/gradle-9.8.1-bin/a2l6ltp3k1vth6lwipzm5p2jp/gradle-9.8.1/bin/gradle wrapper --gradle-version 9.8.1
