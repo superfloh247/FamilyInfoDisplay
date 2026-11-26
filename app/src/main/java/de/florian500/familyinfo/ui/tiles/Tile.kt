@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import de.florian500.familyinfo.data.OpenMeteoClient
 import de.florian500.familyinfo.ui.theme.PanelBackground
 import de.florian500.familyinfo.ui.theme.PanelBorder
 import de.florian500.familyinfo.ui.theme.TextPrimary
@@ -26,8 +27,10 @@ interface FamilyTile {
 
 /** Static registry of the three initial tiles, in spec order (spec §7.1). */
 object TileRegistry {
+    val weatherController = WeatherController(OpenMeteoClient.production())
+    val weatherTile = WeatherTile(weatherController)
     val all: List<FamilyTile> = listOf(
-        PlaceholderTile("weather", "Wetter"),
+        weatherTile,
         PlaceholderTile("calendar", "Termine"),
         PlaceholderTile("segelwetter", "Segelwetter"),
     )
