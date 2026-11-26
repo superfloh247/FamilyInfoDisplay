@@ -96,11 +96,11 @@ FamilyInfoDisplay/
 ## Current Position
 
 ```
-NEXT STEP: T6S1
-Current task: Task 6 — Weather tile UI
-Remaining tasks after current: 7 (T6..T12)
-Last executed: T5S9 (commit 6c341c4) — Task 5 COMPLETE
-Last updated: 2026-11-26 — Task 5 done (WeatherMode + OpenMeteoClient; WeatherModeTest 6/6, OpenMeteoClientTest 2/2 green)
+NEXT STEP: T7S1
+Current task: Task 7 — Calendar data layer
+Remaining tasks after current: 6 (T7..T12)
+Last executed: T6S7 (commit 2af6518) — Task 6 COMPLETE
+Last updated: 2026-11-26 — Task 6 done (WeatherTile/WeatherController wired; no-location state verified on tablet via uiautomator dump)
 ```
 
 ## Execution Log
@@ -151,6 +151,13 @@ Ruling: 2026-11-26 — plan's OpenMeteoClientTest used `kotlin.test.assertEquals
 2026-11-26  T5S3+S7 done — WeatherMode.kt + WeatherModels.kt + OpenMeteoClient.kt created exactly per plan (kotlinx.serialization @Serializable DTOs; production() HttpURLConnection client)
 2026-11-26  T5S4+S8 done — :app:testDebugUnitTest *WeatherModeTest* *OpenMeteoClientTest* → BUILD SUCCESSFUL; WeatherModeTest 6/6, OpenMeteoClientTest 2/2 (parses_recorded_response_and_requests_exact_url, null_rain_probability_defaults_to_zero)
 2026-11-26  T5S9 done — commit 6c341c4 "feat: Open-Meteo weather data layer", tree clean. TASK 5 COMPLETE → Current Position → T6S1
+2026-11-26  T6S1+S2 done — WeatherTile.kt created (WeatherState + WeatherController + WeatherTile + WeatherContent) exactly per plan
+Ruling: 2026-11-26 — T6S4 plan said `settingsRepo.location.collectAsStateWithLifecycle()`. But `SettingsRepository.location` is a plain `Flow<GeoPoint?>` (NOT StateFlow). A plain Flow has no `initialValue` for this overload — the bare `()` form only compiles on StateFlow. Per Task 4 convention (hiddenTileIds also plain Flow → `collectAsStateWithLifecycle(initialValue = emptySet())`), used `collectAsStateWithLifecycle(initialValue = null)` for the nullable GeoPoint. Cost if wrong: none — compiles, tablet shows NoLocation state.
+2026-11-26  T6S3 done — Tile.kt: TileRegistry.weatherController (single instance) + weatherTile; `all` order preserved [weather, calendar, segelwetter]
+2026-11-26  T6S4 done — MainActivity: `location by settingsRepo.location.collectAsStateWithLifecycle(initialValue=null)` + `LaunchedEffect(location){ TileRegistry.weatherController.start(lifecycleScope, location) }` (starts the registry's single controller, no 2nd instance)
+2026-11-26  T6S5 done — :app:assembleDebug → BUILD SUCCESSFUL
+2026-11-26  T6S6 done — installed on HA2EN2VE, relaunched, no AndroidRuntime/FATAL, no open-meteo fetch (location null → no network). uiautomator dump confirms Wetter tile text = "Standort in den Einstellungen festlegen"; Termine/Segelwetter still "In Arbeit…"; layout intact (Wetter top-left, Termine below, Segelwetter full right)
+2026-11-26  T6S7 done — commit 2af6518 "feat: weather tile with time-based forecast", tree clean. TASK 6 COMPLETE → Current Position → T7S1
 ```
 
 ## Failure playbook (consult after 2 failed iterations on the same step)
@@ -1222,7 +1229,7 @@ sealed interface WeatherState {
 ```
 Ownership: `MainActivity` creates `OpenMeteoClient.production()` wrapped in a `WeatherController` and passes it to `WeatherTile`. The controller holds `MutableStateFlow<WeatherState>`, runs the 15-min refresh loop, and on fetch failure KEEPS the previous (stale) snapshot (Review Focus #2).
 
-- [ ] **T6S1** Create `app/src/main/java/de/florian500/familyinfo/ui/tiles/WeatherTile.kt`, exactly:
+- [x] **T6S1** Create `app/src/main/java/de/florian500/familyinfo/ui/tiles/WeatherTile.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.ui.tiles
 
@@ -1324,7 +1331,7 @@ Ownership: `MainActivity` creates `OpenMeteoClient.production()` wrapped in a `W
   }
   ```
   **Done:** file exists with exactly this content (imports at the top; no `import` inside functions).
-- [ ] **T6S2** Append to `WeatherTile.kt` (same file, after `WeatherTile` class) the `WeatherContent` composable:
+- [x] **T6S2** Append to `WeatherTile.kt` (same file, after `WeatherTile` class) the `WeatherContent` composable:
   ```kotlin
   @Composable
   private fun WeatherContent(snapshot: WeatherSnapshot, mode: WeatherMode) {
@@ -1379,7 +1386,7 @@ Ownership: `MainActivity` creates `OpenMeteoClient.production()` wrapped in a `W
   ```
   **Done:** file now contains `WeatherState`, `WeatherController`, `WeatherTile`, `WeatherContent`; all four compile.
 
-- [ ] **T6S3** Edit `Tile.kt`: replace the placeholder `weather` entry with the stateful class. Change the `TileRegistry` object to exactly:
+- [x] **T6S3** Edit `Tile.kt`: replace the placeholder `weather` entry with the stateful class. Change the `TileRegistry` object to exactly:
   ```kotlin
   object TileRegistry {
       val weatherController = WeatherController(OpenMeteoClient.production())
@@ -1394,7 +1401,7 @@ Ownership: `MainActivity` creates `OpenMeteoClient.production()` wrapped in a `W
   (declaration order matters: controllers/tiles before `all`). Add imports `de.florian500.familyinfo.data.OpenMeteoClient`, `de.florian500.familyinfo.ui.tiles.WeatherTile`, `de.florian500.familyinfo.ui.tiles.WeatherController`.
   **Done:** `TileRegistry.all[0]` is a `WeatherTile`; `TileRegistry.weatherController` is the SINGLE controller instance (MainActivity starts this one in T6S4).
 
-- [ ] **T6S4** Edit `MainActivity.kt`: inside `FamilyInfoTheme { ... }`, before `HomeScreen(...)`, add:
+- [x] **T6S4** Edit `MainActivity.kt`: inside `FamilyInfoTheme { ... }`, before `HomeScreen(...)`, add:
   ```kotlin
   val location by settingsRepo.location.collectAsStateWithLifecycle()
   LaunchedEffect(location) {
@@ -1404,20 +1411,20 @@ Ownership: `MainActivity` creates `OpenMeteoClient.production()` wrapped in a `W
   Do NOT create a second `WeatherController` in MainActivity — start the registry's `weatherController` (single instance). `lifecycleScope` is the Activity scope (already imported from T4S6). When `location` changes (null ↔ GeoPoint) the controller restarts: null → NoLocation, no network. Add imports: `androidx.compose.runtime.LaunchedEffect`, `de.florian500.familyinfo.ui.tiles.TileRegistry`.
   **Done:** MainActivity compiles; on first launch (no location) the weather tile shows the German no-location text.
 
-- [ ] **T6S5** Build:
+- [x] **T6S5** Build:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:assembleDebug 2>&1 | tail -40
   ```
   **Done:** `BUILD SUCCESSFUL`.
 
-- [ ] **T6S6** Install + verify no-location state on tablet:
+- [x] **T6S6** Install + verify no-location state on tablet:
   ```bash
   adb -s HA2EN2VE install -r /Users/lindner/VSCode/FamilyInfoDisplay/app/build/outputs/apk/debug/app-debug.apk
   adb -s HA2EN2VE shell am start -n de.florian500.familyinfo/.MainActivity
   ```
   **Done:** weather tile shows "Standort in den Einstellungen festlegen"; no crash; no network error (nothing is fetched while location is null — confirm in `adb -s HA2EN2VE logcat -d | grep -i 'familyinfo\|open-meteo'` shows no failed fetch).
 
-- [ ] **T6S7** Commit:
+- [x] **T6S7** Commit:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && git add -A && git commit -m "feat: weather tile with time-based forecast"
   ```
