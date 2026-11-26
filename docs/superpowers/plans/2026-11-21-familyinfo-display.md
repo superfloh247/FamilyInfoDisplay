@@ -99,7 +99,7 @@ FamilyInfoDisplay/
 NEXT STEP: T4S1
 Current task: Task 4 — Tile framework + home screen layout (placeholders)
 Remaining tasks after current: 9 (T4..T12)
-Last executed: T3S6 (commit <hash>) — Task 3 COMPLETE
+Last executed: T3S6 (commit c25d306) — Task 3 COMPLETE
 Last updated: 2026-11-26 — Task 3 done (DataStore pinned 1.1.7; fake-DataStore test, 3/3 green)
 ```
 
@@ -137,7 +137,7 @@ Ruling: 2026-11-25 — plan's Type.kt used `Typography(defaultFontFamily = Inter
 2026-11-26  T3S4 done — SettingsRepository.kt created (uses 1.1.x API: stringPreferencesKey/stringSetPreferencesKey/preferencesDataStore — compiles against pinned 1.1.7)
 2026-11-26  T3S5 done — :app:testDebugUnitTest *SettingsRepositoryTest* → BUILD SUCCESSFUL; XML report: tests=3 skipped=0 failures=0 errors=0 (initially_hidden_empty_and_location_null, tile_visibility_round_trip, location_round_trip)
 Ruling: 2026-11-26 — plan pins DataStore 1.3.0 AND writes its test/repo against the pre-1.1 API (stringKey/stringSetKey/Preferences()). Verified from maven sources: 1.3.0 is a KMP refactor (stringSetPreferencesKey, Storage-based PreferenceDataStoreFactory, Preferences() internal); 1.0.0 = DataStoreFactory.create<Preferences>(produceFile)->File; 1.1.x = PreferenceDataStoreFactory.create(Storage) / createWithPath(produceFile)->okio.Path. None expose a public no-arg Preferences() + DataStoreFactory.create. So the plan's exact T3S2 test compiles against NO version. Fix: (1) pin DataStore to 1.1.7 (last stable 1.1.x; repo's new-API code compiles, preferencesDataStore present); (2) drop the unresolvable kotlin("test") (kotlin.android plugin not applied under AGP9 built-in Kotlin) — tests use JUnit4 (already on classpath); (3) rewrite the test around an in-memory fake DataStore<Preferences> (DataStore<T> is just `val data: Flow<T>` + suspend updateData — trivially fakeable, no Android runtime needed). Cost if wrong: zero — repo public API unchanged (hiddenTileIds/location/setTileVisible/setLocation/create), 3/3 tests green, no Android runtime required for the fake.
-2026-11-26  T3S6 done — commit <hash> "feat: settings repository (tile visibility, weather location)". TASK 3 COMPLETE → Current Position → T4S1
+2026-11-26  T3S6 done — commit c25d306 "feat: settings repository (tile visibility, weather location)". TASK 3 COMPLETE → Current Position → T4S1
 ```
 
 ## Failure playbook (consult after 2 failed iterations on the same step)
