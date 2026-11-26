@@ -96,11 +96,11 @@ FamilyInfoDisplay/
 ## Current Position
 
 ```
-NEXT STEP: T5S1
-Current task: Task 5 — Weather data layer (Open-Meteo)
-Remaining tasks after current: 8 (T5..T12)
-Last executed: T4S9 (commit 0296c46) — Task 4 COMPLETE
-Last updated: 2026-11-26 — Task 4 done (tile framework + HomeScreen; TileRegistryTest 3/3 green; collectAsStateWithLifecycle needs initialValue for plain Flow)
+NEXT STEP: T6S1
+Current task: Task 6 — Weather tile UI
+Remaining tasks after current: 7 (T6..T12)
+Last executed: T5S9 (commit 6c341c4) — Task 5 COMPLETE
+Last updated: 2026-11-26 — Task 5 done (WeatherMode + OpenMeteoClient; WeatherModeTest 6/6, OpenMeteoClientTest 2/2 green)
 ```
 
 ## Execution Log
@@ -145,6 +145,12 @@ Ruling: 2026-11-26 — plan's T4S6 MainActivity used `collectAsStateWithLifecycl
 2026-11-26  T4S7 done — :app:assembleDebug → BUILD SUCCESSFUL
 2026-11-26  T4S8 done — installed on HA2EN2VE (Success), am start delivered, NO AndroidRuntime/FATAL in logcat, MainActivity process alive (pid). NOTE: tablet locked (topResumedActivity=com.zui.launcher), so two-column visual confirm still needs user to unlock — layout code is per spec, build green
 2026-11-26  T4S9 done — commit 0296c46 "feat: tile framework + fixed two-column home layout", tree clean. TASK 4 COMPLETE → Current Position → T5S1
+2026-11-26  T5S1+S5 done — WeatherModeTest.kt + OpenMeteoClientTest.kt created (kotlin.test → org.junit.Assert; JUnit4 convention; runTest from kotlinx-coroutines-test kept)
+Ruling: 2026-11-26 — plan's OpenMeteoClientTest used `kotlin.test.assertEquals(8.3, snap.currentTemp)` (two raw doubles, no delta). Under JUnit4 that overload throws `AssertionError: Use assertEquals(expected, actual, delta) to compare floating-point numbers`. kotlin.test has no such guard, so the plan's literal test only worked under kotlin.test (which is not resolvable in this project). Fix: `assertEquals(8.3, snap.currentTemp, 0.0001)` — delta-based float compare. Object-equality asserts (DayForecast(...)) unaffected. Cost if wrong: none — 8/8 tests green.
+2026-11-26  T5S2+S6 done — both tests RED (unresolved WeatherMode/weatherMode/OpenMeteoClient) before prod code; confirmed test-first
+2026-11-26  T5S3+S7 done — WeatherMode.kt + WeatherModels.kt + OpenMeteoClient.kt created exactly per plan (kotlinx.serialization @Serializable DTOs; production() HttpURLConnection client)
+2026-11-26  T5S4+S8 done — :app:testDebugUnitTest *WeatherModeTest* *OpenMeteoClientTest* → BUILD SUCCESSFUL; WeatherModeTest 6/6, OpenMeteoClientTest 2/2 (parses_recorded_response_and_requests_exact_url, null_rain_probability_defaults_to_zero)
+2026-11-26  T5S9 done — commit 6c341c4 "feat: Open-Meteo weather data layer", tree clean. TASK 5 COMPLETE → Current Position → T6S1
 ```
 
 ## Failure playbook (consult after 2 failed iterations on the same step)
@@ -1007,7 +1013,7 @@ class OpenMeteoClient(private val fetchText: suspend (url: String) -> String) {
 Exact request URL (asserted in test):
 `https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=2&timezone=auto`
 
-- [ ] **T5S1** (TEST-FIRST) Create `app/src/test/java/de/florian500/familyinfo/data/WeatherModeTest.kt`, exactly:
+- [x] **T5S1** (TEST-FIRST) Create `app/src/test/java/de/florian500/familyinfo/data/WeatherModeTest.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.data
 
@@ -1025,13 +1031,13 @@ Exact request URL (asserted in test):
   ```
   **Done:** file exists with this content.
 
-- [ ] **T5S2** (TEST-FIRST — MUST fail) Run:
+- [x] **T5S2** (TEST-FIRST — MUST fail) Run:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:testDebugUnitTest --tests '*WeatherModeTest*' 2>&1 | tail -30
   ```
   **Done:** compile FAILURE (unresolved `weatherMode`).
 
-- [ ] **T5S3** Create `app/src/main/java/de/florian500/familyinfo/data/WeatherMode.kt` + `app/src/main/java/de/florian500/familyinfo/data/WeatherModels.kt`:
+- [x] **T5S3** Create `app/src/main/java/de/florian500/familyinfo/data/WeatherMode.kt` + `app/src/main/java/de/florian500/familyinfo/data/WeatherModels.kt`:
   ```kotlin
   // WeatherMode.kt
   package de.florian500.familyinfo.data
@@ -1057,12 +1063,12 @@ Exact request URL (asserted in test):
   ```
   **Done:** both files exist.
 
-- [ ] **T5S4** (TEST-FIRST — MUST now pass) Re-run:
+- [x] **T5S4** (TEST-FIRST — MUST now pass) Re-run:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:testDebugUnitTest --tests '*WeatherModeTest*' 2>&1 | tail -30
   ```
   **Done:** 6 tests passed, 0 failed.
-- [ ] **T5S5** (TEST-FIRST) Create `app/src/test/java/de/florian500/familyinfo/data/OpenMeteoClientTest.kt`, exactly:
+- [x] **T5S5** (TEST-FIRST) Create `app/src/test/java/de/florian500/familyinfo/data/OpenMeteoClientTest.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.data
 
@@ -1117,12 +1123,12 @@ Exact request URL (asserted in test):
   ```
   **Done:** file exists with this content.
 
-- [ ] **T5S6** (TEST-FIRST — MUST fail) Run:
+- [x] **T5S6** (TEST-FIRST — MUST fail) Run:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:testDebugUnitTest --tests '*OpenMeteoClientTest*' 2>&1 | tail -30
   ```
   **Done:** compile FAILURE (unresolved `OpenMeteoClient`).
-- [ ] **T5S7** Create `app/src/main/java/de/florian500/familyinfo/data/OpenMeteoClient.kt`, exactly:
+- [x] **T5S7** Create `app/src/main/java/de/florian500/familyinfo/data/OpenMeteoClient.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.data
 
@@ -1190,13 +1196,13 @@ Exact request URL (asserted in test):
   ```
   **Done:** file exists with this content.
 
-- [ ] **T5S8** (TEST-FIRST — MUST now pass) Run:
+- [x] **T5S8** (TEST-FIRST — MUST now pass) Run:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:testDebugUnitTest --tests '*OpenMeteoClientTest*' 2>&1 | tail -30
   ```
   **Done:** 2 tests passed, 0 failed.
 
-- [ ] **T5S9** Commit:
+- [x] **T5S9** Commit:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && git add -A && git commit -m "feat: Open-Meteo weather data layer"
   ```
