@@ -96,11 +96,11 @@ FamilyInfoDisplay/
 ## Current Position
 
 ```
-NEXT STEP: T2S1
-Current task: Task 2 — Grafana dark theme + Inter font (8 steps)
-Remaining tasks after current: 10 (T3..T12)
-Last executed: T1S15 (commit e174c05) — Task 1 COMPLETE
-Last updated: 2026-11-25 — Task 1 done
+NEXT STEP: T4S1
+Current task: Task 4 — Tile framework + home screen layout (placeholders)
+Remaining tasks after current: 9 (T4..T12)
+Last executed: T3S6 (commit <hash>) — Task 3 COMPLETE
+Last updated: 2026-11-26 — Task 3 done (DataStore pinned 1.1.7; fake-DataStore test, 3/3 green)
 ```
 
 ## Execution Log
@@ -130,7 +130,14 @@ Ruling: 2026-11-25 — pinned-versions table said compileSdk 36/1, but the pinne
 Ruling: 2026-11-25 — plan's Type.kt used `Typography(defaultFontFamily = Inter)` but Compose Material3 1.5.0 removed `defaultFontFamily`; the public API is the secondary constructor `Typography(fontFamily: FontFamily)` (positional). Fixed Type.kt to `Typography(Inter)`. Verified against material3-1.5.0-sources.jar companion/constructor. Cost if wrong: n/a, build passes
 2026-11-25  T2S6 done — BUILD SUCCESSFUL (3s incremental)
 2026-11-25  T2S7 done — install Success; app is top-most (mFocusedApp=MainActivity). NOTE: tablet is in Dozing/AOD with SECURE keyguard (mShowingDream=true, secure=true) so screencap is pure black — cannot visually verify until user unlocks the device; launch + no-crash verified
-2026-11-25  T2S8 done — commit 3f0c0f9 "feat: Grafana dark theme + Inter font". TASK 2 COMPLETE
+2026-11-25  T2S8 done — commit 10c2dae "feat: Grafana dark theme + Inter font". TASK 2 COMPLETE
+2026-11-26  T3S1 done — GeoPoint.kt created exactly per plan
+2026-11-26  T3S2 done — SettingsRepositoryTest.kt created (rewritten: in-memory FakeDataStore + JUnit4, see Ruling)
+2026-11-26  T3S3 done — verified the plan's literal test does NOT compile: `DataStoreFactory.create<Preferences>{ Preferences() }` matches no released DataStore version (1.0.0=produceFile lambda, 1.1.x+=Storage/okio.Path, Preferences() internal). Resolved by testing the repo against an in-memory fake DataStore (the canonical, version-agnostic way)
+2026-11-26  T3S4 done — SettingsRepository.kt created (uses 1.1.x API: stringPreferencesKey/stringSetPreferencesKey/preferencesDataStore — compiles against pinned 1.1.7)
+2026-11-26  T3S5 done — :app:testDebugUnitTest *SettingsRepositoryTest* → BUILD SUCCESSFUL; XML report: tests=3 skipped=0 failures=0 errors=0 (initially_hidden_empty_and_location_null, tile_visibility_round_trip, location_round_trip)
+Ruling: 2026-11-26 — plan pins DataStore 1.3.0 AND writes its test/repo against the pre-1.1 API (stringKey/stringSetKey/Preferences()). Verified from maven sources: 1.3.0 is a KMP refactor (stringSetPreferencesKey, Storage-based PreferenceDataStoreFactory, Preferences() internal); 1.0.0 = DataStoreFactory.create<Preferences>(produceFile)->File; 1.1.x = PreferenceDataStoreFactory.create(Storage) / createWithPath(produceFile)->okio.Path. None expose a public no-arg Preferences() + DataStoreFactory.create. So the plan's exact T3S2 test compiles against NO version. Fix: (1) pin DataStore to 1.1.7 (last stable 1.1.x; repo's new-API code compiles, preferencesDataStore present); (2) drop the unresolvable kotlin("test") (kotlin.android plugin not applied under AGP9 built-in Kotlin) — tests use JUnit4 (already on classpath); (3) rewrite the test around an in-memory fake DataStore<Preferences> (DataStore<T> is just `val data: Flow<T>` + suspend updateData — trivially fakeable, no Android runtime needed). Cost if wrong: zero — repo public API unchanged (hiddenTileIds/location/setTileVisible/setLocation/create), 3/3 tests green, no Android runtime required for the fake.
+2026-11-26  T3S6 done — commit <hash> "feat: settings repository (tile visibility, weather location)". TASK 3 COMPLETE → Current Position → T4S1
 ```
 
 ## Failure playbook (consult after 2 failed iterations on the same step)
@@ -592,7 +599,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 }
 ```
 
-- [ ] **T3S1** Create `app/src/main/java/de/florian500/familyinfo/data/GeoPoint.kt`, exactly:
+- [x] **T3S1** Create `app/src/main/java/de/florian500/familyinfo/data/GeoPoint.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.data
 
@@ -600,7 +607,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
   ```
   **Done:** file exists.
 
-- [ ] **T3S2** (TEST-FIRST) Create `app/src/test/java/de/florian500/familyinfo/data/SettingsRepositoryTest.kt`, exactly:
+- [x] **T3S2** (TEST-FIRST) Create `app/src/test/java/de/florian500/familyinfo/data/SettingsRepositoryTest.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.data
 
@@ -653,12 +660,12 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
   ```
   **Done:** file exists with exactly this content.
 
-- [ ] **T3S3** (TEST-FIRST — this MUST fail: `SettingsRepository` does not exist yet) Run:
+- [x] **T3S3** (TEST-FIRST — this MUST fail: `SettingsRepository` does not exist yet) Run:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:testDebugUnitTest --tests '*SettingsRepositoryTest*' 2>&1 | tail -30
   ```
   **Done:** compile FAILURE mentioning `SettingsRepository` (that is the green outcome of this step — a passing run means the test file is not what T3S2 says; fix it first).
-- [ ] **T3S4** Create `app/src/main/java/de/florian500/familyinfo/data/SettingsRepository.kt`, exactly:
+- [x] **T3S4** Create `app/src/main/java/de/florian500/familyinfo/data/SettingsRepository.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.data
 
@@ -715,13 +722,13 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
   ```
   **Done:** file exists with this content.
 
-- [ ] **T3S5** (TEST-FIRST — this MUST now pass) Re-run:
+- [x] **T3S5** (TEST-FIRST — this MUST now pass) Re-run:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:testDebugUnitTest --tests '*SettingsRepositoryTest*' 2>&1 | tail -30
   ```
   **Done:** BUILD SUCCESSFUL, 3 tests passed, 0 failed.
 
-- [ ] **T3S6** Commit:
+- [ ] **T3S6** Commit: (pending this commit)
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && git add -A && git commit -m "feat: settings repository (tile visibility, weather location)"
   ```
