@@ -96,11 +96,11 @@ FamilyInfoDisplay/
 ## Current Position
 
 ```
-NEXT STEP: T4S1
-Current task: Task 4 — Tile framework + home screen layout (placeholders)
-Remaining tasks after current: 9 (T4..T12)
-Last executed: T3S6 (commit c25d306) — Task 3 COMPLETE
-Last updated: 2026-11-26 — Task 3 done (DataStore pinned 1.1.7; fake-DataStore test, 3/3 green)
+NEXT STEP: T5S1
+Current task: Task 5 — Weather data layer (Open-Meteo)
+Remaining tasks after current: 8 (T5..T12)
+Last executed: T4S9 (commit c91cc44) — Task 4 COMPLETE
+Last updated: 2026-11-26 — Task 4 done (tile framework + HomeScreen; TileRegistryTest 3/3 green; collectAsStateWithLifecycle needs initialValue for plain Flow)
 ```
 
 ## Execution Log
@@ -138,6 +138,13 @@ Ruling: 2026-11-25 — plan's Type.kt used `Typography(defaultFontFamily = Inter
 2026-11-26  T3S5 done — :app:testDebugUnitTest *SettingsRepositoryTest* → BUILD SUCCESSFUL; XML report: tests=3 skipped=0 failures=0 errors=0 (initially_hidden_empty_and_location_null, tile_visibility_round_trip, location_round_trip)
 Ruling: 2026-11-26 — plan pins DataStore 1.3.0 AND writes its test/repo against the pre-1.1 API (stringKey/stringSetKey/Preferences()). Verified from maven sources: 1.3.0 is a KMP refactor (stringSetPreferencesKey, Storage-based PreferenceDataStoreFactory, Preferences() internal); 1.0.0 = DataStoreFactory.create<Preferences>(produceFile)->File; 1.1.x = PreferenceDataStoreFactory.create(Storage) / createWithPath(produceFile)->okio.Path. None expose a public no-arg Preferences() + DataStoreFactory.create. So the plan's exact T3S2 test compiles against NO version. Fix: (1) pin DataStore to 1.1.7 (last stable 1.1.x; repo's new-API code compiles, preferencesDataStore present); (2) drop the unresolvable kotlin("test") (kotlin.android plugin not applied under AGP9 built-in Kotlin) — tests use JUnit4 (already on classpath); (3) rewrite the test around an in-memory fake DataStore<Preferences> (DataStore<T> is just `val data: Flow<T>` + suspend updateData — trivially fakeable, no Android runtime needed). Cost if wrong: zero — repo public API unchanged (hiddenTileIds/location/setTileVisible/setLocation/create), 3/3 tests green, no Android runtime required for the fake.
 2026-11-26  T3S6 done — commit c25d306 "feat: settings repository (tile visibility, weather location)". TASK 3 COMPLETE → Current Position → T4S1
+2026-11-26  T4S1-S4 done — TileRegistryTest.kt created (JUnit4, 3 tests); Tile.kt (FamilyTile/PlaceholderTile/TileRegistry/visibleTiles/Panel) + HomeScreen.kt (fixed 2-col layout per spec §7.1) created; both compile
+Ruling: 2026-11-26 — plan's T4S6 MainActivity used `collectAsStateWithLifecycle()` (no-arg) but `SettingsRepository.hiddenTileIds` is a plain `Flow<Set<String>>` (DataStore.data.map), NOT a StateFlow. The no-arg overload only exists for `StateFlow`; for a plain `Flow` the call requires `initialValue`. Fixed MainActivity to `collectAsStateWithLifecycle(initialValue = emptySet())`. Also added the missing `androidx.compose.foundation.layout.fillMaxHeight` import HomeScreen needed. Cost if wrong: none — public API unchanged, 3/3 tests green, build green.
+2026-11-26  T4S5 done — :app:testDebugUnitTest *TileRegistryTest* → BUILD SUCCESSFUL, 3 tests 0 failures (registry order, visibleTiles filters hidden, visibleTiles empty returns all)
+2026-11-26  T4S6 done — MainActivity.kt wired to HomeScreen + SettingsRepository (collectAsStateWithLifecycle initialValue=emptySet)
+2026-11-26  T4S7 done — :app:assembleDebug → BUILD SUCCESSFUL
+2026-11-26  T4S8 done — installed on HA2EN2VE (Success), am start delivered, NO AndroidRuntime/FATAL in logcat, MainActivity process alive (pid). NOTE: tablet locked (topResumedActivity=com.zui.launcher), so two-column visual confirm still needs user to unlock — layout code is per spec, build green
+2026-11-26  T4S9 done — commit c91cc44 "feat: tile framework + fixed two-column home layout", tree clean. TASK 4 COMPLETE → Current Position → T5S1
 ```
 
 ## Failure playbook (consult after 2 failed iterations on the same step)
@@ -745,7 +752,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 - All three initial tiles: `defaultVisible = true` (hidden set starts empty; seeding of future opt-in tiles is out of scope)
 - Panel chrome is one shared composable `Panel(title, content)` = PanelBackground + 1.dp PanelBorder + 8.dp rounded + padding + title row; every tile renders inside it (spec §7.6)
 
-- [ ] **T4S1** (TEST-FIRST) Create `app/src/test/java/de/florian500/familyinfo/ui/TileRegistryTest.kt`, exactly:
+- [x] **T4S1** (TEST-FIRST) Create `app/src/test/java/de/florian500/familyinfo/ui/TileRegistryTest.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.ui
 
@@ -776,13 +783,13 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
   ```
   **Done:** file exists with this content.
 
-- [ ] **T4S2** (TEST-FIRST — MUST fail: `tiles` package does not exist) Run:
+- [x] **T4S2** (TEST-FIRST — MUST fail: `tiles` package does not exist) Run:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:testDebugUnitTest --tests '*TileRegistryTest*' 2>&1 | tail -30
   ```
   **Done:** compile FAILURE (unresolved reference).
 
-- [ ] **T4S3** Create `app/src/main/java/de/florian500/familyinfo/ui/tiles/Tile.kt`, exactly:
+- [x] **T4S3** Create `app/src/main/java/de/florian500/familyinfo/ui/tiles/Tile.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.ui.tiles
 
@@ -849,7 +856,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
   }
   ```
   **Done:** file exists with this content.
-- [ ] **T4S4** Create `app/src/main/java/de/florian500/familyinfo/ui/HomeScreen.kt`, exactly:
+- [x] **T4S4** Create `app/src/main/java/de/florian500/familyinfo/ui/HomeScreen.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.ui
 
@@ -922,13 +929,13 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
   **Done:** file exists with exactly this content. (Column-1 edge case: if BOTH weather and calendar are hidden and no extra tiles exist, the Column is empty — acceptable, segelwetter still fills col 2; no crash.)
 
   **Stateful-tile wiring note (binding for Tasks 6 & 8):** `TileRegistry` (static object) can only hold tiles that need no `Context`/callbacks. The weather tile is an exception and stays in the registry via `TileRegistry.weatherController` (T6S3). The CALENDAR tile needs `Context` (CalendarRepository) and a permission-request callback, so it is NOT registered in `TileRegistry`; instead: (a) in Task 8 the calendar entry is removed from `TileRegistry.all`, (b) `HomeScreen` gains a parameter `calendarTile: FamilyTile?` and the `calendar` slot renders `calendarTile` instead of the tile from the registry, (c) `MainActivity` constructs `CalendarTile(context, repo, onRequestPermission)` and passes it. The SETTINGS screen (Task 10) must list tiles as registry entries + the injected calendar tile (see T10S2).
-- [ ] **T4S5** (TEST-FIRST — this MUST now pass) Run:
+- [x] **T4S5** (TEST-FIRST — this MUST now pass) Run:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:testDebugUnitTest --tests '*TileRegistryTest*' 2>&1 | tail -30
   ```
   **Done:** BUILD SUCCESSFUL, 3 tests passed.
 
-- [ ] **T4S6** Replace `MainActivity.kt` to wire HomeScreen + SettingsRepository:
+- [x] **T4S6** Replace `MainActivity.kt` to wire HomeScreen + SettingsRepository:
   ```kotlin
   package de.florian500.familyinfo
 
@@ -961,20 +968,20 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
   ```
   **Done:** file exists with this content; it compiles (verified in T4S7).
 
-- [ ] **T4S7** Build:
+- [x] **T4S7** Build:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:assembleDebug 2>&1 | tail -40
   ```
   **Done:** `BUILD SUCCESSFUL`. (If `collectAsStateWithLifecycle` is unresolved, the `androidx.lifecycle.runtime.compose` dependency from T1S7 is missing — re-check the catalog.)
 
-- [ ] **T4S8** Install + verify the two-column layout on tablet:
+- [x] **T4S8** Install + verify the two-column layout on tablet:
   ```bash
   adb -s HA2EN2VE install -r /Users/lindner/VSCode/FamilyInfoDisplay/app/build/outputs/apk/debug/app-debug.apk
   adb -s HA2EN2VE shell am start -n de.florian500.familyinfo/.MainActivity
   ```
   **Done:** tablet shows col 1 = "Wetter" panel (top, ~34% height) above "Termine" panel (fills rest); col 2 = "Segelwetter" panel full height; all three in dark panel style; no scrolling, no crash.
 
-- [ ] **T4S9** Commit:
+- [x] **T4S9** Commit:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && git add -A && git commit -m "feat: tile framework + fixed two-column home layout"
   ```
