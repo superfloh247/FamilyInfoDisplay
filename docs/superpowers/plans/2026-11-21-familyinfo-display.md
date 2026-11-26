@@ -99,7 +99,7 @@ FamilyInfoDisplay/
 NEXT STEP: T5S1
 Current task: Task 5 — Weather data layer (Open-Meteo)
 Remaining tasks after current: 8 (T5..T12)
-Last executed: T4S9 (commit c91cc44) — Task 4 COMPLETE
+Last executed: T4S9 (commit 0296c46) — Task 4 COMPLETE
 Last updated: 2026-11-26 — Task 4 done (tile framework + HomeScreen; TileRegistryTest 3/3 green; collectAsStateWithLifecycle needs initialValue for plain Flow)
 ```
 
@@ -144,7 +144,7 @@ Ruling: 2026-11-26 — plan's T4S6 MainActivity used `collectAsStateWithLifecycl
 2026-11-26  T4S6 done — MainActivity.kt wired to HomeScreen + SettingsRepository (collectAsStateWithLifecycle initialValue=emptySet)
 2026-11-26  T4S7 done — :app:assembleDebug → BUILD SUCCESSFUL
 2026-11-26  T4S8 done — installed on HA2EN2VE (Success), am start delivered, NO AndroidRuntime/FATAL in logcat, MainActivity process alive (pid). NOTE: tablet locked (topResumedActivity=com.zui.launcher), so two-column visual confirm still needs user to unlock — layout code is per spec, build green
-2026-11-26  T4S9 done — commit c91cc44 "feat: tile framework + fixed two-column home layout", tree clean. TASK 4 COMPLETE → Current Position → T5S1
+2026-11-26  T4S9 done — commit 0296c46 "feat: tile framework + fixed two-column home layout", tree clean. TASK 4 COMPLETE → Current Position → T5S1
 ```
 
 ## Failure playbook (consult after 2 failed iterations on the same step)
