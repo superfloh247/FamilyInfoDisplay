@@ -31,7 +31,7 @@ object TileRegistry {
     val weatherTile = WeatherTile(weatherController)
     val all: List<FamilyTile> = listOf(
         weatherTile,
-        PlaceholderTile("segelwetter", "Segelwetter"),
+        SegelwetterTile(),
     )
 }
 
