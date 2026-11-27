@@ -32,10 +32,27 @@ class CalendarRepository(private val context: Context) {
     }
 
     init {
+        if (hasPermission()) registerObserver()
+        refresh()
+    }
+
+    /**
+     * Register the content observer. Requires READ_CALENDAR (or WRITE_CALENDAR) —
+     * [ContentResolver.registerContentObserver] throws SecurityException on a calendar
+     * URI without it. Call again after the user grants permission (no-op if already
+     * registered). The [refresh] path stays safe without permission (queryEvents guards).
+     */
+    fun startObserving() {
+        if (!observerRegistered && hasPermission()) registerObserver()
+    }
+
+    private var observerRegistered = false
+
+    private fun registerObserver() {
         context.contentResolver.registerContentObserver(
             CalendarContract.Events.CONTENT_URI, true, observer,
         )
-        refresh()
+        observerRegistered = true
     }
 
     fun events(): StateFlow<Map<EventDay, List<CalendarEvent>>> = _events

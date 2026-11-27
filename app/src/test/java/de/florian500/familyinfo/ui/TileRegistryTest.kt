@@ -9,18 +9,18 @@ import org.junit.Test
 class TileRegistryTest {
 
     @Test
-    fun registry_contains_three_tiles_in_order() {
-        assertEquals(listOf("weather", "calendar", "segelwetter"), TileRegistry.all.map { it.id })
+    fun registry_contains_context_free_tiles_in_order() {
+        assertEquals(listOf("weather", "segelwetter"), TileRegistry.all.map { it.id })
         assertTrue(TileRegistry.all.all { it.defaultVisible })
     }
 
     @Test
     fun visibleTiles_filters_hidden_preserving_order() {
-        assertEquals(listOf("weather", "segelwetter"), visibleTiles(setOf("calendar")).map { it.id })
+        assertEquals(listOf("weather"), visibleTiles(setOf("segelwetter")).map { it.id })
     }
 
     @Test
     fun visibleTiles_no_hidden_returns_all() {
-        assertEquals(listOf("weather", "calendar", "segelwetter"), visibleTiles(emptySet()).map { it.id })
+        assertEquals(listOf("weather", "segelwetter"), visibleTiles(emptySet()).map { it.id })
     }
 }

@@ -1,0 +1,116 @@
+package de.florian500.familyinfo.ui.tiles
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import de.florian500.familyinfo.data.CalendarEvent
+import de.florian500.familyinfo.data.CalendarRepository
+import de.florian500.familyinfo.data.EventDay
+import de.florian500.familyinfo.ui.theme.Accent
+import de.florian500.familyinfo.ui.theme.AppBackground
+import de.florian500.familyinfo.ui.theme.TextPrimary
+import de.florian500.familyinfo.ui.theme.TextSecondary
+import kotlinx.coroutines.flow.StateFlow
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+class CalendarTile(
+    private val repo: CalendarRepository,
+    private val permissionGranted: StateFlow<Boolean>,
+    private val onRequestPermission: () -> Unit,
+) : FamilyTile {
+    override val id: String = "calendar"
+    override val title: String = "Termine"
+    override val defaultVisible: Boolean = true
+
+    @Composable
+    override fun render() {
+        val hasPermission by permissionGranted.collectAsState()
+        val events by repo.events().collectAsState()
+        Panel(modifier = Modifier.fillMaxSize(), title = title) {
+            if (!hasPermission) {
+                NoPermission(onRequestPermission)
+            } else {
+                EventList(events[EventDay.TODAY].orEmpty(), events[EventDay.TOMORROW].orEmpty())
+            }
+        }
+    }
+}
+
+private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+@Composable
+private fun NoPermission(onRequestPermission: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("Kalenderzugriff erlauben", color = TextSecondary, textAlign = TextAlign.Center)
+        Button(onClick = onRequestPermission, modifier = Modifier.padding(top = 12.dp)) {
+            Text("Erlauben", color = AppBackground)
+        }
+    }
+}
+
+@Composable
+private fun EventList(today: List<CalendarEvent>, tomorrow: List<CalendarEvent>) {
+    if (today.isEmpty() && tomorrow.isEmpty()) {
+        Text("Keine Termine", color = TextSecondary, modifier = Modifier.fillMaxSize(), textAlign = TextAlign.Center)
+    } else {
+        LazyColumn(modifier = Modifier.fillMaxSize()) {
+            item { DayHeader("Heute", today.size) }
+            if (today.isEmpty()) item { EmptyDay() } else items(today) { EventRow(it) }
+            item { DayHeader("Morgen", tomorrow.size) }
+            if (tomorrow.isEmpty()) item { EmptyDay() } else items(tomorrow) { EventRow(it) }
+        }
+    }
+}
+
+@Composable
+private fun DayHeader(day: String, count: Int) {
+    Text(
+        text = "$day ($count)",
+        color = TextSecondary,
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun EmptyDay() {
+    Text("–", color = TextSecondary, modifier = Modifier.padding(bottom = 4.dp))
+}
+
+@Composable
+private fun EventRow(event: CalendarEvent) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+        Text(
+            text = timeOf(event.startMillis),
+            color = Accent,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.width(56.dp),
+        )
+        Text(text = event.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+private fun timeOf(millis: Long): String =
+    Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalTime().format(timeFormatter)

@@ -96,11 +96,11 @@ FamilyInfoDisplay/
 ## Current Position
 
 ```
-NEXT STEP: T8S1
-Current task: Task 8 — Calendar tile UI
-Remaining tasks after current: 5 (T8..T12)
-Last executed: T7S8 (Task 7 COMPLETE) — CalendarRepository + CalendarRangeTest (JVM 2/2) + CalendarRepositoryInstrumentedTest (device 1/1)
-Last updated: 2026-11-26 — Task 7 done (calendar data layer; instrumented test green on HA2EN2VE after DURATION→DTEND + OWNER-calendar + debug WRITE_CALENDAR fixes, see Rulings)
+NEXT STEP: T9S1
+Current task: Task 9 — Segelwetter tile (WebView)
+Remaining tasks after current: 4 (T9..T12)
+Last executed: T8S9 (Task 8 COMPLETE) — CalendarTile injected into HomeScreen + MainActivity permission flow + observer guard (denied/granted states verified on HA2EN2VE, no crash)
+Last updated: 2026-11-26 — Task 8 done (calendar tile UI; org.junit + collectAsStateWithLifecycle(initialValue) + READ_CALENDAR observer guard, see Rulings)
 ```
 
 ## Execution Log
@@ -173,6 +173,18 @@ Ruling: 2026-11-26 — (T7S6/T7S7) The instrumented test INSERTS+DELETES events,
 Ruling: 2026-11-26 — (T7S6/T7S7) plan's insertEvent did `put(CalendarContract.Events.DURATION, 3_600_000L)`. On HA2EN2VE the vendor CalendarProvider parses DURATION as ISO-8601 (logcat: `Duration.parse(str='3600000') expected 'P' at index=0`) and AOSP marks DURATION read-only (derived from DTEND-DTSTART) → insert returned null. Fixed: drop DURATION, set DTEND = DTSTART + 3_600_000L. Cost if wrong: none — event inserts, test passes.
 Ruling: 2026-11-26 — (T7S6/T7S7) plan's defaultCalendarId() returned the FIRST calendar row; on HA2EN2VE that is a read-only local/PC-sync calendar (rows: PC Sync, then 4x caro.flo.cal@googlemail.com), so insert returned null. Also `access_level` is not a valid WHERE column on this vendor. Rewrote insertEvent to try every calendar ID until one accepts the insert (robust to vendor ordering), keeping the family Google calendar as the writable target. Cost if wrong: none — insert succeeds into the synced calendar.
 2026-11-26  T7S8 done — commit (Task 7 increment), tree clean. TASK 7 COMPLETE → Current Position → T8S1, Remaining = 5
+2026-11-27  T8S1 done — CalendarTile.kt created per plan (render() with denied/granted branches, NoPermission + "Erlauben" button, LazyColumn EventList with Heute/Morgen DayHeaders, EventRow time in Accent)
+2026-11-27  T8S2 done — Tile.kt: calendar PlaceholderTile removed from TileRegistry.all → [weatherTile, PlaceholderTile("segelwetter","Segelwetter")] (calendar now injected — T4S4 wiring note)
+2026-11-27  T8S3 done — TileRegistryTest.kt rewritten for the 2-tile registry (org.junit imports — Ruling 1 below)
+2026-11-27  T8S4 done — :app:testDebugUnitTest *TileRegistryTest* → BUILD SUCCESSFUL, 3 tests 0 failures
+2026-11-27  T8S5 done — HomeScreen.kt: signature now HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?); calendar slot renders the injected tile; "calendar" in hidden or calendarTile==null → slot collapses, weather expands
+2026-11-27  T8S6 done — MainActivity.kt: requestCalendarPermission (RequestPermission contract) + permissionGranted MutableStateFlow + OnSharedPreferenceChangeListener; CalendarTile injected into HomeScreen; refreshPermissionState() now also calls calendarRepo.startObserving() + refresh() (Ruling 3 below)
+2026-11-27  T8S7 done — :app:assembleDebug → BUILD SUCCESSFUL
+2026-11-27  T8S8 done — HA2EN2VE: READ_CALENDAR revoked → "Termine" tile shows "Kalenderzugriff erlauben" + button, NO crash (pre-fix the app crashed in onCreate with SecurityException — Ruling 3); READ_CALENDAR granted → tile renders the granted branch (Heute/Morgen sections), no AndroidRuntime/FATAL in either state
+Ruling: 2026-11-27 — (T8S3) plan's TileRegistryTest imports kotlin.test.Test/assertEquals/assertTrue; project convention (Tasks 3–7) is JUnit4 (org.junit.Test + org.junit.Assert; kotlin("test") does not resolve under AGP9 built-in Kotlin). Kept org.junit imports. Cost if wrong: none — 3/3 green.
+Ruling: 2026-11-27 — (T8S6) plan's MainActivity collected settingsRepo.hiddenTileIds/location with no-arg collectAsStateWithLifecycle(), but both are plain Flow (DataStore.data.map), NOT StateFlow — the no-arg overload only exists for StateFlow (CalendarRepository.events() IS a StateFlow, so its bare collectAsState() in CalendarTile is valid). Per Task 4/6 convention restored initialValue: hiddenTileIds → emptySet(), location → null. Cost if wrong: none — compiles, runtime behavior unchanged.
+Ruling: 2026-11-27 — (T8S6/T8S8) on API 36 registerContentObserver(CalendarContract.Events.CONTENT_URI) without READ_CALENDAR throws SecurityException → app crashed in onCreate while the permission was revoked (observed on HA2EN2VE pre-fix). Guard: CalendarRepository registers the observer only when hasPermission() (init block + idempotent startObserving() with observerRegistered flag); refresh() stays safe without permission (queryEvents returns null). MainActivity.refreshPermissionState() calls startObserving() + refresh() on every permission-state change, so the observer attaches the moment the user grants. Verified on HA2EN2VE: revoked → grant UI, no crash; granted → granted branch renders.
+2026-11-27  T8S9 done — commit (Task 8 increment), tree clean. TASK 8 COMPLETE → Current Position → T9S1, Remaining = 4
 ```
 
 ## Failure playbook (consult after 2 failed iterations on the same step)
@@ -1744,7 +1756,7 @@ Query: `CalendarContract.Events` where `DTSTART >= range.first AND DTSTART < ran
 
 **Task done when:** build green; real family events visible on the tablet; permission-deny state shows the grant button without crash; committed. Per the T4S4 wiring note: the calendar tile is INJECTED into HomeScreen (not in `TileRegistry`), because it needs `Context` + a permission callback.
 
-- [ ] **T8S1** Create `app/src/main/java/de/florian500/familyinfo/ui/tiles/CalendarTile.kt`, exactly:
+- [x] **T8S1** Create `app/src/main/java/de/florian500/familyinfo/ui/tiles/CalendarTile.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.ui.tiles
 
@@ -1864,7 +1876,7 @@ Query: `CalendarContract.Events` where `DTSTART >= range.first AND DTSTART < ran
       Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalTime().format(timeFormatter)
   ```
   **Done:** file exists with exactly this content.
-- [ ] **T8S2** Edit `Tile.kt` `TileRegistry`: remove the calendar placeholder (the tile is injected now — T4S4 wiring note). `all` becomes:
+- [x] **T8S2** Edit `Tile.kt` `TileRegistry`: remove the calendar placeholder (the tile is injected now — T4S4 wiring note). `all` becomes:
   ```kotlin
       val all: List<FamilyTile> = listOf(
           weatherTile,
@@ -1873,7 +1885,7 @@ Query: `CalendarContract.Events` where `DTSTART >= range.first AND DTSTART < ran
   ```
   **Done:** `all` has 2 entries (weather, segelwetter).
 
-- [ ] **T8S3** Update `app/src/test/java/de/florian500/familyinfo/ui/TileRegistryTest.kt` to the new registry size, exactly:
+- [x] **T8S3** Update `app/src/test/java/de/florian500/familyinfo/ui/TileRegistryTest.kt` to the new registry size, exactly:
   ```kotlin
   package de.florian500.familyinfo.ui
 
@@ -1904,12 +1916,12 @@ Query: `CalendarContract.Events` where `DTSTART >= range.first AND DTSTART < ran
   ```
   **Done:** file updated.
 
-- [ ] **T8S4** (TEST-FIRST — run updated test; it should already pass now, since T8S2 changed the registry before the test — if you changed the test first instead, it must have failed. Either order is fine; the pair must end green.) Run:
+- [x] **T8S4** (TEST-FIRST — run updated test; it should already pass now, since T8S2 changed the registry before the test — if you changed the test first instead, it must have failed. Either order is fine; the pair must end green.) Run:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:testDebugUnitTest --tests '*TileRegistryTest*' 2>&1 | tail -30
   ```
   **Done:** 3 tests passed, 0 failed.
-- [ ] **T8S5** Edit `HomeScreen.kt`: change the signature and the calendar slot to use the injected tile. The composable becomes (full file, replace entirely):
+- [x] **T8S5** Edit `HomeScreen.kt`: change the signature and the calendar slot to use the injected tile. The composable becomes (full file, replace entirely):
   ```kotlin
   package de.florian500.familyinfo.ui
 
@@ -1982,7 +1994,7 @@ Query: `CalendarContract.Events` where `DTSTART >= range.first AND DTSTART < ran
   ```
   **Done:** file exactly matches; `calendarTile == null` or hidden → slot collapsed, weather expands to full column.
 
-- [ ] **T8S6** Edit `MainActivity.kt` — full file, replace entirely:
+- [x] **T8S6** Edit `MainActivity.kt` — full file, replace entirely:
   ```kotlin
   package de.florian500.familyinfo
 
@@ -2055,13 +2067,13 @@ Query: `CalendarContract.Events` where `DTSTART >= range.first AND DTSTART < ran
   ```
   **Done:** file exactly matches. Note: the `OnSharedPreferenceChangeListener` approach observes permission changes the user makes directly in system settings (Review Focus #4); if it proves flaky on ZUI, the T8S7 dialog path still covers the in-app grant.
 
-- [ ] **T8S7** Build:
+- [x] **T8S7** Build:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:assembleDebug 2>&1 | tail -40
   ```
   **Done:** `BUILD SUCCESSFUL`.
 
-- [ ] **T8S8** Install + verify on tablet (family calendar is synced on it):
+- [x] **T8S8** Install + verify on tablet (family calendar is synced on it):
   ```bash
   adb -s HA2EN2VE install -r /Users/lindner/VSCode/FamilyInfoDisplay/app/build/outputs/apk/debug/app-debug.apk
   adb -s HA2EN2VE shell am start -n de.florian500.familyinfo/.MainActivity
@@ -2071,7 +2083,7 @@ Query: `CalendarContract.Events` where `DTSTART >= range.first AND DTSTART < ran
   2. (Optional, if time allows) Deny the permission in system settings → tile shows the grant button again (listener works), app stays stable.
   **Done:** both states observed without crash.
 
-- [ ] **T8S9** Commit:
+- [x] **T8S9** Commit:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && git add -A && git commit -m "feat: calendar tile with today/tomorrow events"
   ```
