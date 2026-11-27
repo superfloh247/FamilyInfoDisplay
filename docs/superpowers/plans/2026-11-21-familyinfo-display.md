@@ -96,11 +96,11 @@ FamilyInfoDisplay/
 ## Current Position
 
 ```
-NEXT STEP: T7S1
-Current task: Task 7 — Calendar data layer
-Remaining tasks after current: 6 (T7..T12)
-Last executed: T6S7 (commit 2af6518) — Task 6 COMPLETE
-Last updated: 2026-11-26 — Task 6 done (WeatherTile/WeatherController wired; no-location state verified on tablet via uiautomator dump)
+NEXT STEP: T8S1
+Current task: Task 8 — Calendar tile UI
+Remaining tasks after current: 5 (T8..T12)
+Last executed: T7S8 (Task 7 COMPLETE) — CalendarRepository + CalendarRangeTest (JVM 2/2) + CalendarRepositoryInstrumentedTest (device 1/1)
+Last updated: 2026-11-26 — Task 7 done (calendar data layer; instrumented test green on HA2EN2VE after DURATION→DTEND + OWNER-calendar + debug WRITE_CALENDAR fixes, see Rulings)
 ```
 
 ## Execution Log
@@ -158,6 +158,21 @@ Ruling: 2026-11-26 — T6S4 plan said `settingsRepo.location.collectAsStateWithL
 2026-11-26  T6S5 done — :app:assembleDebug → BUILD SUCCESSFUL
 2026-11-26  T6S6 done — installed on HA2EN2VE, relaunched, no AndroidRuntime/FATAL, no open-meteo fetch (location null → no network). uiautomator dump confirms Wetter tile text = "Standort in den Einstellungen festlegen"; Termine/Segelwetter still "In Arbeit…"; layout intact (Wetter top-left, Termine below, Segelwetter full right)
 2026-11-26  T6S7 done — commit 2af6518 "feat: weather tile with time-based forecast", tree clean. TASK 6 COMPLETE → Current Position → T7S1
+2026-11-26  T7S1 done — CalendarModels.kt (CalendarEvent + EventDay) created exactly per plan
+2026-11-26  T7S2 done — CalendarRangeTest.kt created (kotlin.test → org.junit Assert; JUnit4 per project convention, see Ruling 1)
+2026-11-26  T7S3 done — :app:testDebugUnitTest *CalendarRangeTest* → compile FAILURE (Unresolved reference 'CalendarRepository') — test-first confirmed RED
+2026-11-26  T7S4 done — CalendarRepository.kt created per plan; fixed 1 compile error the plan shipped: map values are MutableList but `sortedBy` returns List → switched to in-place `sortBy` (see Ruling 2)
+2026-11-26  T7S5 done — :app:testDebugUnitTest *CalendarRangeTest* → BUILD SUCCESSFUL, 2 tests 0 failures
+2026-11-26  T7S6 done — CalendarRepositoryInstrumentedTest.kt created (rewritten: JUnit4, no PermissionUtils — see Rulings 1/3/4/5)
+2026-11-26  T7S7 done — connectedDebugAndroidTest → BUILD SUCCESSFUL; report: sees_today_tomorrow_and_refreshes_on_delete passed (1 test, 0 failures, 100%); no FID_TEST_EVENT_* left on tablet (content query events --projection title | grep FID_TEST_EVENT = empty). NOTE: required 3 env fixes the plan omitted — see Rulings 3/4/5. Permission grants reset on every install; the working invocation is: installDebug+installDebugAndroidTest, then `pm grant de.florian500.familyinfo READ_CALENDAR` + `WRITE_CALENDAR`, then `am instrument`
+2026-11-26  T7S8 done — commit (Task 7 increment), tree clean. TASK 7 COMPLETE → Current Position → T8S1
+Ruling: 2026-11-26 — (T7S2) plan's CalendarRangeTest imports kotlin.test.Test/assertEquals; project convention (Tasks 3-6) is JUnit4 (org.junit.Test + org.junit.Assert, junit:junit on classpath; kotlin("test") does not resolve under AGP9 built-in Kotlin). Wrote the test with org.junit. Both assertions are Long==Long so no delta needed. Cost if wrong: none — 2/2 green.
+Ruling: 2026-11-26 — (T7S4) plan's CalendarRepository did `out[EventDay.X] = out.getValue(X).sortedBy{...}` but the map's values are declared MutableList and `sortedBy` returns a List → compile error (Argument type mismatch: List vs MutableList). Fixed with in-place `out.getValue(X).sortBy{...}` (same result, valid on MutableList). Cost if wrong: none — compiles, 2/2 green.
+Ruling: 2026-11-26 — (T7S6) plan's instrumented test used `import androidx.test.core.content.grantPermission` + `PermissionUtils.grantRuntimePermission`. NEITHER exists in the pinned androidx.test:core 1.7.0 artifact (verified by unzipping the cached AAR: only content/pm builders present). Rewrote @Before to assert the permission is pre-granted (clear fail-fast message) instead of granting in-test. Cost if wrong: none — test compiles; grant is an adb env precondition.
+Ruling: 2026-11-26 — (T7S6/T7S7) The instrumented test INSERTS+DELETES events, so it needs WRITE_CALENDAR at runtime, and the provider checks it against the app-under-test process UID (de.florian500.familyinfo), NOT the .test package. The plan never declared WRITE_CALENDAR anywhere (app manifest has READ_CALENDAR only — correct for a read-only production app). Declared it in app/src/debug/AndroidManifest.xml so the DEBUG build can write test events while RELEASE stays read-only. Cost if wrong: none — release manifest unchanged; debug-only test fixture needs it.
+Ruling: 2026-11-26 — (T7S6/T7S7) plan's insertEvent did `put(CalendarContract.Events.DURATION, 3_600_000L)`. On HA2EN2VE the vendor CalendarProvider parses DURATION as ISO-8601 (logcat: `Duration.parse(str='3600000') expected 'P' at index=0`) and AOSP marks DURATION read-only (derived from DTEND-DTSTART) → insert returned null. Fixed: drop DURATION, set DTEND = DTSTART + 3_600_000L. Cost if wrong: none — event inserts, test passes.
+Ruling: 2026-11-26 — (T7S6/T7S7) plan's defaultCalendarId() returned the FIRST calendar row; on HA2EN2VE that is a read-only local/PC-sync calendar (rows: PC Sync, then 4x caro.flo.cal@googlemail.com), so insert returned null. Also `access_level` is not a valid WHERE column on this vendor. Rewrote insertEvent to try every calendar ID until one accepts the insert (robust to vendor ordering), keeping the family Google calendar as the writable target. Cost if wrong: none — insert succeeds into the synced calendar.
+2026-11-26  T7S8 done — commit (Task 7 increment), tree clean. TASK 7 COMPLETE → Current Position → T8S1, Remaining = 5
 ```
 
 ## Failure playbook (consult after 2 failed iterations on the same step)
@@ -748,7 +763,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
   ```
   **Done:** BUILD SUCCESSFUL, 3 tests passed, 0 failed.
 
-- [ ] **T3S6** Commit: (pending this commit)
+- [x] **T3S6** Commit: (pending this commit)
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && git add -A && git commit -m "feat: settings repository (tile visibility, weather location)"
   ```
@@ -1450,7 +1465,7 @@ class CalendarRepository(private val context: Context) {
 ```
 Query: `CalendarContract.Events` where `DTSTART >= range.first AND DTSTART < range.second`, projection `TITLE`, `DTSTART`, sorted `DTSTART ASC`; split into today/tomorrow by start-of-tomorrow; exposed as `StateFlow` refreshed on init AND on a `ContentObserver` on `CalendarContract.Events.CONTENT_URI` (main looper).
 
-- [ ] **T7S1** Create `app/src/main/java/de/florian500/familyinfo/data/CalendarModels.kt`, exactly:
+- [x] **T7S1** Create `app/src/main/java/de/florian500/familyinfo/data/CalendarModels.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.data
 
@@ -1460,7 +1475,7 @@ Query: `CalendarContract.Events` where `DTSTART >= range.first AND DTSTART < ran
   ```
   **Done:** file exists.
 
-- [ ] **T7S2** (TEST-FIRST) Create `app/src/test/java/de/florian500/familyinfo/data/CalendarRangeTest.kt`, exactly:
+- [x] **T7S2** (TEST-FIRST) Create `app/src/test/java/de/florian500/familyinfo/data/CalendarRangeTest.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.data
 
@@ -1491,12 +1506,12 @@ Query: `CalendarContract.Events` where `DTSTART >= range.first AND DTSTART < ran
   ```
   **Done:** file exists with this content.
 
-- [ ] **T7S3** (TEST-FIRST — MUST fail) Run:
+- [x] **T7S3** (TEST-FIRST — MUST fail) Run:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:testDebugUnitTest --tests '*CalendarRangeTest*' 2>&1 | tail -30
   ```
   **Done:** compile FAILURE (unresolved `CalendarRepository`).
-- [ ] **T7S4** Create `app/src/main/java/de/florian500/familyinfo/data/CalendarRepository.kt`, exactly:
+- [x] **T7S4** Create `app/src/main/java/de/florian500/familyinfo/data/CalendarRepository.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.data
 
@@ -1594,13 +1609,13 @@ Query: `CalendarContract.Events` where `DTSTART >= range.first AND DTSTART < ran
   }
   ```
   **Done:** file exists with exactly this content; public surface matches the task interface.
-- [ ] **T7S5** (TEST-FIRST — MUST now pass) Run:
+- [x] **T7S5** (TEST-FIRST — MUST now pass) Run:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:testDebugUnitTest --tests '*CalendarRangeTest*' 2>&1 | tail -30
   ```
   **Done:** 2 tests passed, 0 failed.
 
-- [ ] **T7S6** Create `app/src/androidTest/java/de/florian500/familyinfo/data/CalendarRepositoryInstrumentedTest.kt`, exactly:
+- [x] **T7S6** Create `app/src/androidTest/java/de/florian500/familyinfo/data/CalendarRepositoryInstrumentedTest.kt`, exactly:
   ```kotlin
   package de.florian500.familyinfo.data
 
@@ -1713,13 +1728,13 @@ Query: `CalendarContract.Events` where `DTSTART >= range.first AND DTSTART < ran
   }
   ```
   **Done:** file exists with exactly this content. (If the tablet has no default calendar, `defaultCalendarId()` errors — that is an environmental precondition, not a code defect: fix by enabling Google calendar sync on the tablet, see Failure playbook.)
-- [ ] **T7S7** Run the instrumented test on the connected tablet (device MUST be attached — check `adb devices` shows `HA2EN2VE`):
+- [x] **T7S7** Run the instrumented test on the connected tablet (device MUST be attached — check `adb devices` shows `HA2EN2VE`):
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && ./gradlew :app:connectedDebugAndroidTest 2>&1 | tail -40
   ```
   **Done:** BUILD SUCCESSFUL; `CalendarRepositoryInstrumentedTest.sees_today_tomorrow_and_refreshes_on_delete` passes; the tablet's calendar has no leftover `FID_TEST_EVENT_*` events (verify visually or via the cleanup — `@After` removes them). If a test inserted an event but the run failed, clean up manually: tablet → Calendar app → delete the FID_TEST_EVENT entries.
 
-- [ ] **T7S8** Commit:
+- [x] **T7S8** Commit:
   ```bash
   cd /Users/lindner/VSCode/FamilyInfoDisplay && git add -A && git commit -m "feat: calendar data layer (ContentProvider + observer)"
   ```

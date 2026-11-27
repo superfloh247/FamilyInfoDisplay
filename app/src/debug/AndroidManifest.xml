@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Debug-only: the calendar instrumented test inserts/deletes test events, and that test
+         runs in the app-under-test process (the app's UID), so the DEBUG build needs WRITE_CALENDAR
+         for the fixture. The release build intentionally omits it — the production app only reads
+         the calendar (READ_CALENDAR in the main manifest). -->
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+</manifest>
