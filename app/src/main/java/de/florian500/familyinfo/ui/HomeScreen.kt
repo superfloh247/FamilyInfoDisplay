@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,7 +42,8 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: (
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppBackground),
+            .background(AppBackground)
+            .systemBarsPadding(),
     ) {
         Row(
             modifier = Modifier
@@ -52,8 +55,9 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: (
             Text(
                 text = "⚙",
                 color = TextSecondary,
+                style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier
-                    .padding(8.dp)
+                    .padding(10.dp)
                     .clickable(onClick = onOpenSettings),
             )
         }
