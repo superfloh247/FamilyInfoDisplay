@@ -1,6 +1,8 @@
 package de.florian500.familyinfo
 
+import android.Manifest
 import android.content.SharedPreferences
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -8,16 +10,22 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import de.florian500.familyinfo.data.CalendarRepository
 import de.florian500.familyinfo.data.SettingsRepository
 import de.florian500.familyinfo.ui.HomeScreen
+import de.florian500.familyinfo.ui.SettingsScreen
 import de.florian500.familyinfo.ui.tiles.CalendarTile
 import de.florian500.familyinfo.ui.tiles.TileRegistry
 import de.florian500.familyinfo.ui.theme.FamilyInfoTheme
 import kotlinx.coroutines.flow.MutableStateFlow
+
+enum class Screen { HOME, SETTINGS }
 
 class MainActivity : ComponentActivity() {
 
@@ -42,12 +50,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         val settingsRepo = SettingsRepository.create(this)
         calendarRepo = CalendarRepository(this)
 
         permissionGranted = MutableStateFlow(ContextCompat.checkSelfPermission(
-            this, android.Manifest.permission.READ_CALENDAR,
+            this, Manifest.permission.READ_CALENDAR,
         ) == PackageManager.PERMISSION_GRANTED)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Permission changes made in system settings (not via our dialog) also reach us:
         getSharedPreferences(packageName + "_preferences", MODE_PRIVATE)
             .registerOnSharedPreferenceChangeListener(
@@ -57,17 +67,28 @@ class MainActivity : ComponentActivity() {
         val calendarTile = CalendarTile(
             repo = calendarRepo,
             permissionGranted = permissionGranted,
-            onRequestPermission = { requestCalendarPermission.launch("android.permission.READ_CALENDAR") },
+            onRequestPermission = { requestCalendarPermission.launch(Manifest.permission.READ_CALENDAR) },
         )
 
         setContent {
             FamilyInfoTheme {
+                var screen by remember { mutableStateOf(Screen.HOME) }
                 val hidden by settingsRepo.hiddenTileIds.collectAsStateWithLifecycle(initialValue = emptySet())
                 val location by settingsRepo.location.collectAsStateWithLifecycle(initialValue = null)
                 LaunchedEffect(location) {
                     TileRegistry.weatherController.start(lifecycleScope, location)
                 }
-                HomeScreen(hidden = hidden, calendarTile = calendarTile)
+                when (screen) {
+                    Screen.HOME -> HomeScreen(hidden = hidden, calendarTile = calendarTile) {
+                        screen = Screen.SETTINGS
+                    }
+                    Screen.SETTINGS -> SettingsScreen(
+                        settingsRepo = settingsRepo,
+                        calendarTile = calendarTile,
+                        onBack = { screen = Screen.HOME },
+                        onOpenAbout = {},   // wired in T11S2
+                    )
+                }
             }
         }
     }

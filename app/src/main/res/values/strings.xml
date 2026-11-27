@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">FamilyInfo</string>
+    <string name="einstellungen">Einstellungen</string>
+    <string name="kacheln">Kacheln</string>
+    <string name="wetterstandort">Wetterstandort</string>
+    <string name="standort_ermitteln">Standort ermitteln</string>
+    <string name="breitengrad">Breitengrad</string>
+    <string name="laengengrad">Längengrad</string>
+    <string name="info">Info</string>
 </resources>

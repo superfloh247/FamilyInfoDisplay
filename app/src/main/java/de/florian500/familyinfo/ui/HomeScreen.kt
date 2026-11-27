@@ -1,20 +1,25 @@
 package de.florian500.familyinfo.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import de.florian500.familyinfo.ui.tiles.FamilyTile
 import de.florian500.familyinfo.ui.tiles.visibleTiles
 import de.florian500.familyinfo.ui.theme.AppBackground
+import de.florian500.familyinfo.ui.theme.TextSecondary
 
 /**
  * Fixed two-column layout (spec §7.1).
@@ -25,20 +30,39 @@ import de.florian500.familyinfo.ui.theme.AppBackground
  * Future tiles beyond the initial three are appended in a row below col 1 (spec §7.1).
  */
 @Composable
-fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?) {
+fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: () -> Unit) {
     val visible = visibleTiles(hidden)
     val weather = visible.firstOrNull { it.id == "weather" }
     val segelwetter = visible.firstOrNull { it.id == "segelwetter" }
     val showCalendar = "calendar" !in hidden && calendarTile != null
     val extra = visible.filter { it.id !in setOf("weather", "calendar", "segelwetter") }
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppBackground)
-            .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .background(AppBackground),
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "⚙",
+                color = TextSecondary,
+                modifier = Modifier
+                    .padding(8.dp)
+                    .clickable(onClick = onOpenSettings),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -63,6 +87,7 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?) {
         }
         segelwetter?.let { tile ->
             Box(modifier = Modifier.weight(1f).fillMaxHeight()) { tile.render() }
+        }
         }
     }
 }
