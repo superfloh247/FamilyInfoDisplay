@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import de.florian500.familyinfo.data.CalendarRepository
 import de.florian500.familyinfo.data.SettingsRepository
+import de.florian500.familyinfo.ui.AboutScreen
 import de.florian500.familyinfo.ui.HomeScreen
 import de.florian500.familyinfo.ui.SettingsScreen
 import de.florian500.familyinfo.ui.tiles.CalendarTile
@@ -25,7 +26,7 @@ import de.florian500.familyinfo.ui.tiles.TileRegistry
 import de.florian500.familyinfo.ui.theme.FamilyInfoTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 
-enum class Screen { HOME, SETTINGS }
+enum class Screen { HOME, SETTINGS, ABOUT }
 
 class MainActivity : ComponentActivity() {
 
@@ -86,8 +87,9 @@ class MainActivity : ComponentActivity() {
                         settingsRepo = settingsRepo,
                         calendarTile = calendarTile,
                         onBack = { screen = Screen.HOME },
-                        onOpenAbout = {},   // wired in T11S2
+                        onOpenAbout = { screen = Screen.ABOUT },
                     )
+                    Screen.ABOUT -> AboutScreen(onBack = { screen = Screen.SETTINGS })
                 }
             }
         }
