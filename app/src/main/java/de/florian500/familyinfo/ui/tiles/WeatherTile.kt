@@ -1,5 +1,6 @@
 package de.florian500.familyinfo.ui.tiles
 
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,12 +9,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import de.florian500.familyinfo.data.GeoPoint
 import de.florian500.familyinfo.data.OpenMeteoClient
 import de.florian500.familyinfo.data.WeatherMode
@@ -36,6 +39,7 @@ sealed interface WeatherState {
     data object NoLocation : WeatherState
     data object Loading : WeatherState
     data class Data(val snapshot: WeatherSnapshot, val mode: WeatherMode) : WeatherState
+    data class Failed(val message: String) : WeatherState
 }
 
 /** Owns the fetch loop (launch + every 15 min). Failure keeps the stale snapshot (Review Focus #2). */
@@ -57,6 +61,9 @@ class WeatherController(private val client: OpenMeteoClient) {
                 val snapshot = try {
                     client.forecast(location.lat, location.lon)
                 } catch (e: Exception) {
+                    Log.e("WeatherController", "forecast failed", e)
+                    // No snapshot yet -> surface the failure; otherwise keep the stale one (Review Focus #2).
+                    if (last == null) _state.value = WeatherState.Failed(e.message ?: "Fehler")
                     last
                 }
                 last = snapshot
@@ -91,6 +98,12 @@ class WeatherTile(val controller: WeatherController) : FamilyTile {
                     modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                     textAlign = TextAlign.Center,
                 )
+                is WeatherState.Failed -> Text(
+                    text = "Wetter nicht geladen",
+                    color = TextSecondary,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                    textAlign = TextAlign.Center,
+                )
                 is WeatherState.Data -> WeatherContent(st.snapshot, st.mode)
             }
         }
@@ -106,35 +119,41 @@ private fun WeatherContent(snapshot: WeatherSnapshot, mode: WeatherMode) {
         else -> Alert
     }
     val icon = when {
-        day.rainChance >= 50 -> "☔"
-        day.rainChance >= 20 -> "☁"
-        else -> "☀"
+        day.rainChance >= 50 -> "☔️"
+        day.rainChance >= 20 -> "☁️"
+        else -> "☀️"
     }
+    val iconColor = when {
+        day.rainChance >= 50 -> Color(0xFF6BC5F8)
+        day.rainChance >= 20 -> Color(0xFFB0BEC5)
+        else -> Color(0xFFFFD60A)
+    }
+    val heroStyle = MaterialTheme.typography.displayLarge.copy(fontSize = 68.sp)
     Column(
         modifier = Modifier.fillMaxSize().padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Text(
+            text = if (mode == WeatherMode.TODAY) "Heute" else "Morgen",
+            color = TextSecondary,
+            style = MaterialTheme.typography.titleSmall,
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(icon, style = MaterialTheme.typography.headlineSmall)
+            Text(icon, color = iconColor, style = heroStyle)
             Text(
-                text = if (mode == WeatherMode.TODAY) "Heute" else "Morgen",
-                color = TextSecondary,
-                style = MaterialTheme.typography.titleSmall,
+                text = if (mode == WeatherMode.TODAY) {
+                    "${snapshot.currentTemp.toInt()} °C"
+                } else {
+                    "${day.tMin.toInt()} °C / ${day.tMax.toInt()} °C"
+                },
+                color = statusColor,
+                style = heroStyle,
             )
         }
-        Text(
-            text = if (mode == WeatherMode.TODAY) {
-                "${snapshot.currentTemp.toInt()} °C"
-            } else {
-                "${day.tMin.toInt()} °C / ${day.tMax.toInt()} °C"
-            },
-            color = statusColor,
-            style = MaterialTheme.typography.displayLarge,
-        )
         Text(
             text = if (mode == WeatherMode.TODAY) "Höchste: ${day.tMax.toInt()} °C" else "Niedrigste: ${day.tMin.toInt()} °C",
             color = TextPrimary,

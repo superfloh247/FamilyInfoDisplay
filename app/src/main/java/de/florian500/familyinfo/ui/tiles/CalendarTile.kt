@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -103,10 +104,10 @@ private fun EmptyDay() {
 private fun EventRow(event: CalendarEvent) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Text(
-            text = timeOf(event.startMillis),
+            text = if (event.allDay) "ganztägig" else timeOf(event.startMillis),
             color = Accent,
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.width(56.dp),
+            modifier = Modifier.widthIn(min = 96.dp),
         )
         Text(text = event.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
     }

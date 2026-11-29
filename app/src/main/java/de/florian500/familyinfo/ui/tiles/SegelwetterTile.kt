@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +27,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import de.florian500.familyinfo.ui.theme.PanelBackground
 import de.florian500.familyinfo.ui.theme.TextSecondary
+import kotlinx.coroutines.delay
+import java.time.Duration
+import java.time.LocalDateTime
+
+private const val PAGE_URL = "https://superfloh247.github.io/Segelwetter/"
 
 class SegelwetterTile : FamilyTile {
     override val id: String = "segelwetter"
@@ -52,6 +58,18 @@ class SegelwetterTile : FamilyTile {
             onDispose { lifecycle.removeObserver(observer) }
         }
 
+        // Sailing weather refreshes hourly: reload the page at :05 each hour.
+        LaunchedEffect(Unit) {
+            while (true) {
+                val now = LocalDateTime.now()
+                val nextFive = now.toLocalDate()
+                    .atTime(now.toLocalTime().withMinute(5).withSecond(0).withNano(0))
+                val target = if (nextFive <= now) nextFive.plusHours(1) else nextFive
+                delay(Duration.between(now, target).toMillis())
+                webViewHolder[0]?.loadUrl(PAGE_URL)
+            }
+        }
+
         Panel(modifier = Modifier.fillMaxSize(), title = title) {
             Box(modifier = Modifier.fillMaxSize()) {
                 AndroidView(
@@ -72,7 +90,7 @@ class SegelwetterTile : FamilyTile {
                                 }
                             }
                             webChromeClient = object : WebChromeClient() {}
-                            loadUrl("https://superfloh247.github.io/Segelwetter/")
+                            loadUrl(PAGE_URL)
                         }
                     },
                     modifier = Modifier.fillMaxSize(),

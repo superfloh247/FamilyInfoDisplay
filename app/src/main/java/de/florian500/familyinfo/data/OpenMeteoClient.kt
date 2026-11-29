@@ -1,10 +1,14 @@
 package de.florian500.familyinfo.data
 
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.net.HttpURLConnection
 import java.net.URL
 
+private const val TAG = "OpenMeteo"
 private val json = Json { ignoreUnknownKeys = true }
 
 @Serializable
@@ -49,14 +53,24 @@ class OpenMeteoClient(private val fetchText: suspend (url: String) -> String) {
 
     companion object {
         fun production(): OpenMeteoClient = OpenMeteoClient { url ->
-            val conn = URL(url).openConnection() as HttpURLConnection
-            conn.connectTimeout = 15_000
-            conn.readTimeout = 15_000
-            try {
-                require(conn.responseCode == HttpURLConnection.HTTP_OK) { "HTTP ${conn.responseCode}" }
-                conn.inputStream.bufferedReader().readText()
-            } finally {
-                conn.disconnect()
+            withContext(Dispatchers.IO) {
+                val conn = URL(url).openConnection() as HttpURLConnection
+                conn.connectTimeout = 15_000
+                conn.readTimeout = 15_000
+                Log.d(TAG, "GET " + url.take(120))
+                try {
+                    val code = conn.responseCode
+                    Log.d(TAG, "responseCode=$code")
+                    require(code == HttpURLConnection.HTTP_OK) { "HTTP $code" }
+                    val body = conn.inputStream.bufferedReader().readText()
+                    Log.d(TAG, "body=" + body.take(160))
+                    body
+                } catch (e: Exception) {
+                    Log.e(TAG, "forecast fetch failed", e)
+                    throw e
+                } finally {
+                    conn.disconnect()
+                }
             }
         }
     }

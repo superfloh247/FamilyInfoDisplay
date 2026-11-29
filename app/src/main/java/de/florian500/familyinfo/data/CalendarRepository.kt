@@ -81,18 +81,20 @@ class CalendarRepository(private val context: Context) {
         )
         context.contentResolver.query(
             CalendarContract.Events.CONTENT_URI,
-            arrayOf(CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART),
+            arrayOf(CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.ALL_DAY),
             "${CalendarContract.Events.DTSTART} >= $first AND ${CalendarContract.Events.DTSTART} < $second",
             null,
             "${CalendarContract.Events.DTSTART} ASC",
         )?.use { c ->
             val titleIdx = c.getColumnIndexOrThrow(CalendarContract.Events.TITLE)
             val startIdx = c.getColumnIndexOrThrow(CalendarContract.Events.DTSTART)
+            val allDayIdx = c.getColumnIndexOrThrow(CalendarContract.Events.ALL_DAY)
             while (c.moveToNext()) {
                 val title = c.getString(titleIdx) ?: "(keine Bezeichnung)"
                 val start = c.getLong(startIdx)
+                val allDay = c.getInt(allDayIdx) != 0
                 val day = if (start < tomorrowStart) EventDay.TODAY else EventDay.TOMORROW
-                out.getValue(day).add(CalendarEvent(title, start))
+                out.getValue(day).add(CalendarEvent(title, start, allDay))
             }
         }
         out.getValue(EventDay.TODAY).sortBy { it.startMillis }

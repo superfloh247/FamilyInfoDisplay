@@ -27,6 +27,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.florian500.familyinfo.data.GeoPoint
+import de.florian500.familyinfo.data.locateByIp
 import de.florian500.familyinfo.data.SettingsRepository
 import de.florian500.familyinfo.ui.tiles.FamilyTile
 import de.florian500.familyinfo.ui.tiles.TileRegistry
@@ -74,35 +76,84 @@ fun SettingsScreen(
     var locationError by remember { mutableStateOf(false) }
     var locateError by remember { mutableStateOf(false) }
 
-    fun commitLocation() {
+    // Manual lat/lon entry saves automatically as soon as both fields are valid numbers.
+    LaunchedEffect(latText, lonText) {
         val lat = latText.toDoubleOrNull()
         val lon = lonText.toDoubleOrNull()
         if (lat != null && lon != null) {
             locationError = false
-            scope.launch { settingsRepo.setLocation(GeoPoint(lat, lon)) }
-        } else {
-            locationError = true
+            settingsRepo.setLocation(GeoPoint(lat, lon))
         }
     }
 
-    fun locate() {
+    fun applyLocation(p: GeoPoint) {
+        scope.launch { settingsRepo.setLocation(p) }
+        latText = p.lat.toString()
+        lonText = p.lon.toString()
+        locationError = false
+        locateError = false
+    }
+
+    fun locate(fromIndex: Int = 0) {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val providers = listOf(
+            LocationManager.FUSED_PROVIDER,
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.GPS_PROVIDER,
+        )
+        if (fromIndex >= providers.size) {
+            // no live fix — fall back to a cached last-known fix
+            for (provider in providers) {
+                try {
+                    val last = lm.getLastKnownLocation(provider)
+                    if (last != null) {
+                        applyLocation(GeoPoint(last.latitude, last.longitude))
+                        return
+                    }
+                } catch (e: SecurityException) {
+                    // no location permission yet
+                    return
+                }
+            }
+            locateError = true
+            return
+        }
+        val provider = providers[fromIndex]
+        if (provider !in lm.allProviders) {
+            locate(fromIndex + 1)
+            return
+        }
         val executor = java.util.concurrent.Executor { runnable ->
             android.os.Handler(android.os.Looper.getMainLooper()).post(runnable)
         }
-        lm.getCurrentLocation(
-            LocationManager.FUSED_PROVIDER,
-            null,
-            executor,
-        ) { location ->
-            if (location != null) {
-                val p = GeoPoint(location.latitude, location.longitude)
-                latText = p.lat.toString()
-                lonText = p.lon.toString()
-                locationError = false
-                scope.launch { settingsRepo.setLocation(p) }
-            } else {
-                locateError = true
+        // Race the provider against a timeout: without one, a provider that
+        // cannot fix (GPS with no satellites, network provider disabled)
+        // never invokes the callback and the button appears to do nothing.
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        var settled = false
+        val timeout = Runnable {
+            if (settled) return@Runnable
+            settled = true
+            locate(fromIndex + 1)
+        }
+        handler.postDelayed(timeout, 8_000L)
+        try {
+            lm.getCurrentLocation(provider, null, executor) { location ->
+                if (settled) return@getCurrentLocation
+                settled = true
+                handler.removeCallbacks(timeout)
+                if (location != null) {
+                    applyLocation(GeoPoint(location.latitude, location.longitude))
+                } else {
+                    locate(fromIndex + 1)
+                }
+            }
+        } catch (e: Exception) {
+            // provider unavailable (e.g. FUSED without Play Services) — try the next one
+            if (!settled) {
+                settled = true
+                handler.removeCallbacks(timeout)
+                locate(fromIndex + 1)
             }
         }
     }
@@ -191,13 +242,23 @@ fun SettingsScreen(
             }
             Button(
                 onClick = {
-                    commitLocation()
-                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-                        == PackageManager.PERMISSION_GRANTED
-                    ) {
-                        locate()
-                    } else {
-                        requestLocationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                    locateError = false
+                    scope.launch {
+                        // IP-based geolocation first: fast and works on this tablet where
+                        // the network provider is disabled and GPS has no fix.
+                        val byIp = locateByIp()
+                        if (byIp != null) {
+                            applyLocation(byIp)
+                            return@launch
+                        }
+                        // Fallback: device location providers (needs permission).
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+                            == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            locate()
+                        } else {
+                            requestLocationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                        }
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Accent),
