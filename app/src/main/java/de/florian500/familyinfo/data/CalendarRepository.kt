@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -34,6 +35,18 @@ class CalendarRepository(private val context: Context) {
     init {
         if (hasPermission()) registerObserver()
         refresh()
+        startPeriodicRefresh()
+    }
+
+    /** Re-queries every 15 min: picks up cloud-synced events and midnight day rollovers. No-op without permission. */
+    private fun startPeriodicRefresh() {
+        scope.launch {
+            while (true) {
+                delay(15 * 60_000L)
+                val result = queryEvents()
+                if (result != null) _events.value = result
+            }
+        }
     }
 
     /**
@@ -75,9 +88,12 @@ class CalendarRepository(private val context: Context) {
         val (first, second) = dayRangeMillis(now)
         val tomorrowStart = now.toLocalDate().plusDays(1)
             .atStartOfDay(now.zone).toInstant().toEpochMilli()
+        val dayAfterStart = now.toLocalDate().plusDays(2)
+            .atStartOfDay(now.zone).toInstant().toEpochMilli()
         val out = mutableMapOf(
             EventDay.TODAY to mutableListOf<CalendarEvent>(),
             EventDay.TOMORROW to mutableListOf<CalendarEvent>(),
+            EventDay.DAY_AFTER_TOMORROW to mutableListOf<CalendarEvent>(),
         )
         context.contentResolver.query(
             CalendarContract.Events.CONTENT_URI,
@@ -93,19 +109,24 @@ class CalendarRepository(private val context: Context) {
                 val title = c.getString(titleIdx) ?: "(keine Bezeichnung)"
                 val start = c.getLong(startIdx)
                 val allDay = c.getInt(allDayIdx) != 0
-                val day = if (start < tomorrowStart) EventDay.TODAY else EventDay.TOMORROW
+                val day = when {
+                    start < tomorrowStart -> EventDay.TODAY
+                    start < dayAfterStart -> EventDay.TOMORROW
+                    else -> EventDay.DAY_AFTER_TOMORROW
+                }
                 out.getValue(day).add(CalendarEvent(title, start, allDay))
             }
         }
         out.getValue(EventDay.TODAY).sortBy { it.startMillis }
         out.getValue(EventDay.TOMORROW).sortBy { it.startMillis }
+        out.getValue(EventDay.DAY_AFTER_TOMORROW).sortBy { it.startMillis }
         return out
     }
 
     companion object {
         fun dayRangeMillis(now: ZonedDateTime): Pair<Long, Long> {
             val todayStart = now.toLocalDate().atStartOfDay(now.zone).toInstant().toEpochMilli()
-            val dayAfterStart = now.toLocalDate().plusDays(2)
+            val dayAfterStart = now.toLocalDate().plusDays(3)
                 .atStartOfDay(now.zone).toInstant().toEpochMilli()
             return todayStart to dayAfterStart
         }

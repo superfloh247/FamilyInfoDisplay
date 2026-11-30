@@ -49,7 +49,11 @@ class CalendarTile(
             if (!hasPermission) {
                 NoPermission(onRequestPermission)
             } else {
-                EventList(events[EventDay.TODAY].orEmpty(), events[EventDay.TOMORROW].orEmpty())
+                EventList(
+                    events[EventDay.TODAY].orEmpty(),
+                    events[EventDay.TOMORROW].orEmpty(),
+                    events[EventDay.DAY_AFTER_TOMORROW].orEmpty(),
+                )
             }
         }
     }
@@ -72,8 +76,8 @@ private fun NoPermission(onRequestPermission: () -> Unit) {
 }
 
 @Composable
-private fun EventList(today: List<CalendarEvent>, tomorrow: List<CalendarEvent>) {
-    if (today.isEmpty() && tomorrow.isEmpty()) {
+private fun EventList(today: List<CalendarEvent>, tomorrow: List<CalendarEvent>, dayAfter: List<CalendarEvent>) {
+    if (today.isEmpty() && tomorrow.isEmpty() && dayAfter.isEmpty()) {
         Text("Keine Termine", color = TextSecondary, modifier = Modifier.fillMaxSize(), textAlign = TextAlign.Center)
     } else {
         LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -81,6 +85,8 @@ private fun EventList(today: List<CalendarEvent>, tomorrow: List<CalendarEvent>)
             if (today.isEmpty()) item { EmptyDay() } else items(today) { EventRow(it) }
             item { DayHeader("Morgen", tomorrow.size) }
             if (tomorrow.isEmpty()) item { EmptyDay() } else items(tomorrow) { EventRow(it) }
+            item { DayHeader("Übermorgen", dayAfter.size) }
+            if (dayAfter.isEmpty()) item { EmptyDay() } else items(dayAfter) { EventRow(it) }
         }
     }
 }
