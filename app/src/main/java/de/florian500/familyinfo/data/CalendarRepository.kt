@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZonedDateTime
 
 class CalendarRepository(private val context: Context) {
@@ -90,6 +93,8 @@ class CalendarRepository(private val context: Context) {
             .atStartOfDay(now.zone).toInstant().toEpochMilli()
         val dayAfterStart = now.toLocalDate().plusDays(2)
             .atStartOfDay(now.zone).toInstant().toEpochMilli()
+        val windowStartDay = now.toLocalDate()
+        val windowEndExclusive = Instant.ofEpochMilli(second).atZone(now.zone).toLocalDate()
         val out = mutableMapOf(
             EventDay.TODAY to mutableListOf<CalendarEvent>(),
             EventDay.TOMORROW to mutableListOf<CalendarEvent>(),
@@ -97,24 +102,29 @@ class CalendarRepository(private val context: Context) {
         )
         context.contentResolver.query(
             CalendarContract.Events.CONTENT_URI,
-            arrayOf(CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.ALL_DAY),
+            arrayOf(CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND, CalendarContract.Events.ALL_DAY),
             "${CalendarContract.Events.DTSTART} >= $first AND ${CalendarContract.Events.DTSTART} < $second",
             null,
             "${CalendarContract.Events.DTSTART} ASC",
         )?.use { c ->
             val titleIdx = c.getColumnIndexOrThrow(CalendarContract.Events.TITLE)
             val startIdx = c.getColumnIndexOrThrow(CalendarContract.Events.DTSTART)
+            val endIdx = c.getColumnIndexOrThrow(CalendarContract.Events.DTEND)
             val allDayIdx = c.getColumnIndexOrThrow(CalendarContract.Events.ALL_DAY)
             while (c.moveToNext()) {
                 val title = c.getString(titleIdx) ?: "(keine Bezeichnung)"
                 val start = c.getLong(startIdx)
+                val end = c.getLong(endIdx)
                 val allDay = c.getInt(allDayIdx) != 0
-                val day = when {
-                    start < tomorrowStart -> EventDay.TODAY
-                    start < dayAfterStart -> EventDay.TOMORROW
-                    else -> EventDay.DAY_AFTER_TOMORROW
+                // Multi-day events produce one entry per day they span.
+                expandToDays(title, start, end, allDay, now.zone, windowStartDay, windowEndExclusive).forEach { e ->
+                    val day = when {
+                        e.startMillis < tomorrowStart -> EventDay.TODAY
+                        e.startMillis < dayAfterStart -> EventDay.TOMORROW
+                        else -> EventDay.DAY_AFTER_TOMORROW
+                    }
+                    out.getValue(day).add(e)
                 }
-                out.getValue(day).add(CalendarEvent(title, start, allDay))
             }
         }
         out.getValue(EventDay.TODAY).sortBy { it.startMillis }
@@ -129,6 +139,38 @@ class CalendarRepository(private val context: Context) {
             val dayAfterStart = now.toLocalDate().plusDays(3)
                 .atStartOfDay(now.zone).toInstant().toEpochMilli()
             return todayStart to dayAfterStart
+        }
+
+        /**
+         * One entry per calendar day the event spans (DTSTART inclusive, DTEND inclusive for
+         * timed events, exclusive for all-day per RFC 5545), clipped to the display window.
+         * The event's time-of-day is kept on every day it appears.
+         */
+        fun expandToDays(
+            title: String,
+            start: Long,
+            end: Long,
+            allDay: Boolean,
+            zone: ZoneId,
+            windowStartDay: LocalDate,
+            windowEndExclusive: LocalDate,
+        ): List<CalendarEvent> {
+            val startDay = Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
+            val endDay = when {
+                end <= start -> startDay
+                allDay -> Instant.ofEpochMilli(end).atZone(zone).toLocalDate().minusDays(1).coerceAtLeast(startDay)
+                else -> Instant.ofEpochMilli(end).atZone(zone).toLocalDate()
+            }
+            val timeOffset = start - startDay.atStartOfDay(zone).toInstant().toEpochMilli()
+            val result = mutableListOf<CalendarEvent>()
+            var day = startDay
+            while (!day.isAfter(endDay)) {
+                if (!day.isBefore(windowStartDay) && day.isBefore(windowEndExclusive)) {
+                    result.add(CalendarEvent(title, day.atStartOfDay(zone).toInstant().toEpochMilli() + timeOffset, allDay))
+                }
+                day = day.plusDays(1)
+            }
+            return result
         }
     }
 }
