@@ -57,8 +57,8 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: (
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (weather != null && showCalendar) {
-                Box(modifier = Modifier.weight(0.40f).fillMaxWidth()) { weather.render() }
-                Box(modifier = Modifier.weight(0.60f).fillMaxWidth()) { calendarTile?.render() }
+                Box(modifier = Modifier.weight(0.48f).fillMaxWidth()) { weather.render() }
+                Box(modifier = Modifier.weight(0.52f).fillMaxWidth()) { calendarTile?.render() }
             } else {
                 weather?.let { Box(modifier = Modifier.weight(1f).fillMaxWidth()) { it.render() } }
                 if (showCalendar) Box(modifier = Modifier.weight(1f).fillMaxWidth()) { calendarTile?.render() }

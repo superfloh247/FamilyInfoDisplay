@@ -12,7 +12,23 @@ private const val TAG = "OpenMeteo"
 private val json = Json { ignoreUnknownKeys = true }
 
 @Serializable
-private class CurrentResponse { val temperature_2m: Double? = null }
+private class CurrentResponse(
+    val time: String? = null,
+    val temperature_2m: Double? = null,
+)
+
+@Serializable
+private class HourlyResponse(
+    val time: List<String> = emptyList(),
+    val weather_code: List<Int?> = emptyList(),
+)
+
+@Serializable
+private class ForecastResponse(
+    val current: CurrentResponse = CurrentResponse(),
+    val daily: DailyResponse = DailyResponse(),
+    val hourly: HourlyResponse = HourlyResponse(),
+)
 
 @Serializable
 private class DailyResponse(
@@ -22,18 +38,12 @@ private class DailyResponse(
     val precipitation_probability_max: List<Int?> = emptyList(),
 )
 
-@Serializable
-private class ForecastResponse(
-    val current: CurrentResponse = CurrentResponse(),
-    val daily: DailyResponse = DailyResponse(),
-)
-
 class OpenMeteoClient(private val fetchText: suspend (url: String) -> String) {
 
     suspend fun forecast(lat: Double, lon: Double): WeatherSnapshot {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
             "&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min," +
-            "precipitation_probability_max&forecast_days=2&timezone=auto"
+            "precipitation_probability_max&hourly=weather_code&forecast_days=3&timezone=auto"
         val body = fetchText(url)
         val resp = json.decodeFromString<ForecastResponse>(body)
 
@@ -43,11 +53,25 @@ class OpenMeteoClient(private val fetchText: suspend (url: String) -> String) {
             rainChance = resp.daily.precipitation_probability_max.getOrNull(index) ?: 0,
         )
 
+        // Anchor on the current LOCAL HOUR (not the exact minute) so the window starts at the
+        // current hour — matching Segelwetter's `localCurrentHour` (.slice(0,13)+':00'). Take next 12.
+        val anchor = resp.current.time?.take(13)?.plus(":00") ?: ""
+        val nextHours = resp.hourly.time
+            .indexOfFirst { it >= anchor }
+            .takeIf { it in resp.hourly.time.indices }
+            ?.let { start ->
+                (start until start + 12)
+                    .map { resp.hourly.weather_code.getOrNull(it) }
+                    .filterNotNull()
+            }
+            ?: emptyList()
+
         return WeatherSnapshot(
             fetchedAtMillis = System.currentTimeMillis(),
             currentTemp = resp.current.temperature_2m ?: 0.0,
             today = day(0),
             tomorrow = day(1),
+            nextHours = nextHours,
         )
     }
 

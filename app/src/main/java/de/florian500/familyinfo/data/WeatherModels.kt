@@ -7,4 +7,5 @@ data class WeatherSnapshot(
     val currentTemp: Double,
     val today: DayForecast,
     val tomorrow: DayForecast,
+    val nextHours: List<Int> = emptyList(),
 )

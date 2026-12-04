@@ -110,6 +110,39 @@ class WeatherTile(val controller: WeatherController) : FamilyTile {
     }
 }
 
+/** Same WMO weather_code → icon rules as Segelwetter (`WMO_WEATHER_ICONS` in api.js). */
+private fun weatherEmoji(code: Int): String = when (code) {
+    0 -> "☀️"
+    1 -> "🌤️"
+    2 -> "⛅"
+    3 -> "☁️"
+    45 -> "🌫️"
+    48 -> "🌁"
+    51 -> "💧"
+    53 -> "💦"
+    55 -> "🌦️"
+    56 -> "💧❄️"
+    57 -> "💦❄️"
+    61 -> "🌦️"
+    63 -> "🌧️"
+    65 -> "☔️"
+    66 -> "🌧️❄️"
+    67 -> "🧊"
+    71 -> "🌨️"
+    73 -> "❄️"
+    75 -> "❄️❄️"
+    77 -> "🌨️"
+    80 -> "🌦️"
+    81 -> "🌧️"
+    82 -> "☔️"
+    85 -> "🌨️"
+    86 -> "🌨️❄️"
+    95 -> "⛈️"
+    96 -> "⚡"
+    99 -> "🧊"
+    else -> "❓"
+}
+
 @Composable
 private fun WeatherContent(snapshot: WeatherSnapshot, mode: WeatherMode) {
     val day = if (mode == WeatherMode.TODAY) snapshot.today else snapshot.tomorrow
@@ -153,6 +186,16 @@ private fun WeatherContent(snapshot: WeatherSnapshot, mode: WeatherMode) {
                 color = statusColor,
                 style = heroStyle,
             )
+        }
+        if (snapshot.nextHours.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            ) {
+                snapshot.nextHours.forEach { code ->
+                    Text(weatherEmoji(code), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 24.sp))
+                }
+            }
         }
         Text(
             text = if (mode == WeatherMode.TODAY) "Höchste: ${day.tMax.toInt()} °C" else "Niedrigste: ${day.tMin.toInt()} °C",

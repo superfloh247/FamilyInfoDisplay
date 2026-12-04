@@ -103,7 +103,9 @@ class CalendarRepository(private val context: Context) {
         context.contentResolver.query(
             CalendarContract.Events.CONTENT_URI,
             arrayOf(CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND, CalendarContract.Events.ALL_DAY),
-            "${CalendarContract.Events.DTSTART} >= $first AND ${CalendarContract.Events.DTSTART} < $second",
+            // Overlap test, not DTSTART-in-window: multi-day events that started before the
+            // window (yesterday or earlier) still span today/tomorrow and must be included.
+            "${CalendarContract.Events.DTSTART} < $second AND ${CalendarContract.Events.DTEND} >= $first",
             null,
             "${CalendarContract.Events.DTSTART} ASC",
         )?.use { c ->
