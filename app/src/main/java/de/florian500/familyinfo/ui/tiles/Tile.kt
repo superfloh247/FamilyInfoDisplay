@@ -5,11 +5,22 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sign
+import kotlin.math.sin
 import de.florian500.familyinfo.data.OpenMeteoClient
 import de.florian500.familyinfo.ui.theme.PanelBackground
 import de.florian500.familyinfo.ui.theme.PanelBorder
@@ -56,20 +67,72 @@ class PlaceholderTile(
     }
 }
 
-/** Shared dark panel: rounded background + subtle border + title row (spec §7.6). */
+/**
+ * Superellipse (squircle) corner shape — equivalent to CSS `corner-shape: squircle`.
+ *
+ * Samples |x/r|^n + |y/r|^n = 1 (n = 4) around each corner for a smooth,
+ * slightly-square transition instead of a circular arc.
+ */
+class SquircleShape(private val cornerRadius: Dp) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val r = with(density) { cornerRadius.toPx() }
+        val w = size.width
+        val h = size.height
+        val cr = minOf(r, minOf(w, h) / 2f)
+
+        val path = Path()
+        val steps = 24
+        val exp = 0.5 // 2 / n, n = 4
+
+        path.moveTo(cr, 0f)
+        path.lineTo(w - cr, 0f)
+        corner(path, w - cr, cr, cr, 270.0, 360.0, steps, exp)   // top-right
+        path.lineTo(w, h - cr)
+        corner(path, w - cr, h - cr, cr, 0.0, 90.0, steps, exp)    // bottom-right
+        path.lineTo(cr, h)
+        corner(path, cr, h - cr, cr, 90.0, 180.0, steps, exp)     // bottom-left
+        path.lineTo(0f, cr)
+        corner(path, cr, cr, cr, 180.0, 270.0, steps, exp)         // top-left
+        path.close()
+
+        return Outline.Generic(path)
+    }
+
+    private fun corner(
+        path: Path, cx: Float, cy: Float, r: Float,
+        startDeg: Double, endDeg: Double, steps: Int, exp: Double,
+    ) {
+        for (i in 0..steps) {
+            val rad = Math.toRadians(startDeg + (endDeg - startDeg) * i / steps)
+            val c = cos(rad)
+            val s = sin(rad)
+            path.lineTo(
+                cx + r * sign(c).toFloat() * abs(c).pow(exp).toFloat(),
+                cy + r * sign(s).toFloat() * abs(s).pow(exp).toFloat(),
+            )
+        }
+    }
+}
+
+/** Shared dark panel: squircle background + subtle border + optional title row (spec §7.6). */
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
-    title: String,
+    title: String? = null,
     content: @Composable () -> Unit,
 ) {
+    val shape = SquircleShape(18.dp) // 12dp × 1.5
     Column(
         modifier = modifier
-            .background(PanelBackground, shape = RoundedCornerShape(8.dp))
-            .border(width = 1.dp, color = PanelBorder, shape = RoundedCornerShape(8.dp))
+            .background(PanelBackground, shape = shape)
+            .border(width = 1.dp, color = PanelBorder, shape = shape)
             .padding(12.dp),
     ) {
-        Text(text = title, color = TextPrimary)
+        title?.let { Text(text = it, color = TextPrimary) }
         content()
     }
 }

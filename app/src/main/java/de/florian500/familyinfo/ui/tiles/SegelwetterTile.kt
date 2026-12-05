@@ -70,7 +70,7 @@ class SegelwetterTile : FamilyTile {
             }
         }
 
-        Panel(modifier = Modifier.fillMaxSize(), title = title) {
+        Panel(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.fillMaxSize()) {
                 AndroidView(
                     factory = { ctx ->

@@ -24,7 +24,7 @@ import de.florian500.familyinfo.ui.theme.TextSecondary
 
 /**
  * Fixed two-column layout (spec §7.1).
- * col 1: weather (top, 40% weight) + calendar (fills rest, content scrollable)
+ * col 1: weather (hugs its contents) + calendar (fills rest, content scrollable)
  * col 2: segelwetter full column height
  * Hidden tiles collapse; remaining tiles in their column expand (weights renormalize).
  * `calendarTile` is injected (needs Context + permission callback, T4S4 wiring note).
@@ -57,8 +57,8 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: (
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (weather != null && showCalendar) {
-                Box(modifier = Modifier.weight(0.48f).fillMaxWidth()) { weather.render() }
-                Box(modifier = Modifier.weight(0.52f).fillMaxWidth()) { calendarTile?.render() }
+                Box(modifier = Modifier.fillMaxWidth()) { weather.render() }
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) { calendarTile?.render() }
             } else {
                 weather?.let { Box(modifier = Modifier.weight(1f).fillMaxWidth()) { it.render() } }
                 if (showCalendar) Box(modifier = Modifier.weight(1f).fillMaxWidth()) { calendarTile?.render() }
@@ -81,7 +81,7 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: (
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(10.dp)
+                        .padding(top = 18.dp, end = 22.dp)
                         .clickable(onClick = onOpenSettings),
                 )
             }

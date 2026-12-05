@@ -33,6 +33,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.ZonedDateTime
 
 sealed interface WeatherState {
@@ -42,7 +43,7 @@ sealed interface WeatherState {
     data class Failed(val message: String) : WeatherState
 }
 
-/** Owns the fetch loop (launch + every 15 min). Failure keeps the stale snapshot (Review Focus #2). */
+/** Owns the fetch loop (immediate fetch, then every 15 min at :05/:20/:35/:50). Failure keeps the stale snapshot (Review Focus #2). */
 class WeatherController(private val client: OpenMeteoClient) {
     private val _state = MutableStateFlow<WeatherState>(WeatherState.NoLocation)
     val state: StateFlow<WeatherState> = _state
@@ -70,10 +71,23 @@ class WeatherController(private val client: OpenMeteoClient) {
                 if (snapshot != null) {
                     _state.value = WeatherState.Data(snapshot, weatherMode(ZonedDateTime.now().hour))
                 }
-                delay(15 * 60_000)
+                delay(millisUntilNextRefresh(ZonedDateTime.now()))
             }
         }
     }
+}
+
+/** Wall-clock refresh slots, every 15 min (matches the Segelwetter web tile). */
+private val REFRESH_MINUTES = intArrayOf(5, 20, 35, 50)
+
+/** Ms from [now] until the next :05/:20/:35/:50 slot; always > 0 (a fetch straddling a slot skips it). */
+internal fun millisUntilNextRefresh(now: ZonedDateTime): Long {
+    val next = REFRESH_MINUTES.firstOrNull { it > now.minute }
+    val target = now.withMinute(next ?: REFRESH_MINUTES.first())
+        .plusHours(if (next == null) 1 else 0)
+        .withSecond(0)
+        .withNano(0)
+    return Duration.between(now, target).toMillis()
 }
 
 class WeatherTile(val controller: WeatherController) : FamilyTile {
@@ -84,7 +98,7 @@ class WeatherTile(val controller: WeatherController) : FamilyTile {
     @Composable
     override fun render() {
         val s = controller.state.collectAsState().value
-        Panel(modifier = Modifier.fillMaxSize(), title = title) {
+        Panel(modifier = Modifier.fillMaxWidth(), title = title) {
             when (val st = s) {
                 is WeatherState.NoLocation -> Text(
                     text = "Standort in den Einstellungen festlegen",
@@ -163,7 +177,7 @@ private fun WeatherContent(snapshot: WeatherSnapshot, mode: WeatherMode) {
     }
     val heroStyle = MaterialTheme.typography.displayLarge.copy(fontSize = 68.sp)
     Column(
-        modifier = Modifier.fillMaxSize().padding(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(

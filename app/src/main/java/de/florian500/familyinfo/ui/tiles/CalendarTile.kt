@@ -29,8 +29,11 @@ import de.florian500.familyinfo.ui.theme.TextPrimary
 import de.florian500.familyinfo.ui.theme.TextSecondary
 import kotlinx.coroutines.flow.StateFlow
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
 
 class CalendarTile(
     private val repo: CalendarRepository,
@@ -80,21 +83,23 @@ private fun EventList(today: List<CalendarEvent>, tomorrow: List<CalendarEvent>,
     if (today.isEmpty() && tomorrow.isEmpty() && dayAfter.isEmpty()) {
         Text("Keine Termine", color = TextSecondary, modifier = Modifier.fillMaxSize(), textAlign = TextAlign.Center)
     } else {
+        val baseDate = LocalDate.now()
         LazyColumn(modifier = Modifier.fillMaxSize()) {
-            item { DayHeader("Heute", today.size) }
+            item { DayHeader("Heute", baseDate, today.size) }
             if (today.isEmpty()) item { EmptyDay() } else items(today) { EventRow(it) }
-            item { DayHeader("Morgen", tomorrow.size) }
+            item { DayHeader("Morgen", baseDate.plusDays(1), tomorrow.size) }
             if (tomorrow.isEmpty()) item { EmptyDay() } else items(tomorrow) { EventRow(it) }
-            item { DayHeader("Übermorgen", dayAfter.size) }
+            item { DayHeader("Übermorgen", baseDate.plusDays(2), dayAfter.size) }
             if (dayAfter.isEmpty()) item { EmptyDay() } else items(dayAfter) { EventRow(it) }
         }
     }
 }
 
 @Composable
-private fun DayHeader(day: String, count: Int) {
+private fun DayHeader(day: String, date: LocalDate, count: Int) {
+    val weekday = date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.GERMANY)
     Text(
-        text = "$day ($count)",
+        text = "$day - $weekday ($count)",
         color = TextSecondary,
         style = MaterialTheme.typography.titleSmall,
         modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
