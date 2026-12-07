@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -208,7 +209,7 @@ private fun WeatherContent(snapshot: WeatherSnapshot, mode: WeatherMode) {
                 style = heroStyle,
             )
         }
-        ForecastChart(snapshot.nextHours, Modifier.fillMaxWidth().weight(1f))
+        ForecastChart(snapshot.nextHours, Modifier.fillMaxWidth().height(220.dp))
         Text(
             text = "Höchste: ${day.tMax.toInt()} °C",
             color = TextPrimary,
