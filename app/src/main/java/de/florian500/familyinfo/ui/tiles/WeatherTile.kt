@@ -206,8 +206,8 @@ private fun WeatherContent(snapshot: WeatherSnapshot, mode: WeatherMode) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
             ) {
-                snapshot.nextHours.forEach { code ->
-                    Text(weatherEmoji(code), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 24.sp))
+                snapshot.nextHours.forEach { h ->
+                    Text(weatherEmoji(h.code), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 24.sp))
                 }
             }
         }
