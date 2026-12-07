@@ -34,7 +34,6 @@ import de.florian500.familyinfo.data.weatherMode
 import de.florian500.familyinfo.ui.theme.Alert
 import de.florian500.familyinfo.ui.theme.Ok
 import de.florian500.familyinfo.ui.theme.Warn
-import de.florian500.familyinfo.ui.theme.TextPrimary
 import de.florian500.familyinfo.ui.theme.TextSecondary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -210,11 +209,6 @@ private fun WeatherContent(snapshot: WeatherSnapshot, mode: WeatherMode) {
             )
         }
         ForecastChart(snapshot.nextHours, Modifier.fillMaxWidth().height(220.dp))
-        Text(
-            text = "Höchste: ${day.tMax.toInt()} °C",
-            color = TextPrimary,
-            style = MaterialTheme.typography.titleMedium,
-        )
     }
 }
 
