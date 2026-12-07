@@ -222,6 +222,8 @@ private fun ForecastChart(hours: List<HourForecast>, modifier: Modifier = Modifi
     if (hours.isEmpty()) return
     val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, color = TextPrimary)
+    val axisStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = TextSecondary)
+    val barLabelStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, color = TextPrimary)
     val emojiStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 20.sp)
     Canvas(modifier) {
         val w = size.width
@@ -272,7 +274,25 @@ private fun ForecastChart(hours: List<HourForecast>, modifier: Modifier = Modifi
             tMax == tMin -> curveTop + curveBand / 2f
             else -> curveTop + pad + (1f - ((t - tMin) / (tMax - tMin)).toFloat()) * (curveBand - 2 * pad)
         }
-        fun pointX(i: Int) = i * colW + colW / 2f
+
+        // Horizontal grid lines with temperature axis labels (max, middle, min).
+        val gridColor = Color(0xFF3A3D42)
+        val axisX = 44.dp.toPx()
+        val gridLeft = axisX + 4.dp.toPx()
+        val gridTemps = if (tMax == tMin) listOf(tMin) else listOf(tMax, (tMax + tMin) / 2.0, tMin)
+        for (t in gridTemps) {
+            val y = tempY(t)
+            drawLine(gridColor, Offset(gridLeft, y), Offset(w, y), strokeWidth = 1.dp.toPx())
+            val text = textMeasurer.measure("${t.toInt()}°", axisStyle)
+            drawIntoCanvas { canvas ->
+                canvas.save()
+                canvas.translate(0f, y - text.size.height / 2f)
+                text.multiParagraph.paint(canvas)
+                canvas.restore()
+            }
+        }
+
+        fun pointX(i: Int) = gridLeft + (w - gridLeft) * (i + 0.5f) / hours.size
         val path = Path()
         for (i in hours.indices) {
             val x = pointX(i)
@@ -302,11 +322,20 @@ private fun ForecastChart(hours: List<HourForecast>, modifier: Modifier = Modifi
                 val p = hours[i].precip
                 if (p <= 0.0) continue
                 val barH = (p / maxPrecip).toFloat() * barBand
+                val barTopY = barTop + barBand - barH
                 drawRect(
                     color = BarColor,
-                    topLeft = Offset(pointX(i) - barW / 2f, barTop + barBand - barH),
+                    topLeft = Offset(pointX(i) - barW / 2f, barTopY),
                     size = androidx.compose.ui.geometry.Size(barW, barH),
                 )
+                // Expected amount of rain above each bar.
+                val text = textMeasurer.measure("${"%.1f".format(p)} mm", barLabelStyle)
+                drawIntoCanvas { canvas ->
+                    canvas.save()
+                    canvas.translate(pointX(i) - text.size.width / 2f, barTopY - text.size.height - 2.dp.toPx())
+                    text.multiParagraph.paint(canvas)
+                    canvas.restore()
+                }
             }
         }
     }
