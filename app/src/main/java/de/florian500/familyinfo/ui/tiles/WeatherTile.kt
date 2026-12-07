@@ -1,23 +1,32 @@
 package de.florian500.familyinfo.ui.tiles
 
 import android.util.Log
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.florian500.familyinfo.data.GeoPoint
+import de.florian500.familyinfo.data.HourForecast
 import de.florian500.familyinfo.data.OpenMeteoClient
 import de.florian500.familyinfo.data.WeatherMode
 import de.florian500.familyinfo.data.WeatherSnapshot
@@ -98,7 +107,11 @@ class WeatherTile(val controller: WeatherController) : FamilyTile {
     @Composable
     override fun render() {
         val s = controller.state.collectAsState().value
-        Panel(modifier = Modifier.fillMaxWidth(), title = title) {
+        val panelTitle = when (val st = s) {
+            is WeatherState.Data -> "$title · " + if (st.mode == WeatherMode.TODAY) "Heute" else "Morgen"
+            else -> title
+        }
+        Panel(modifier = Modifier.fillMaxWidth(), title = panelTitle) {
             when (val st = s) {
                 is WeatherState.NoLocation -> Text(
                     text = "Standort in den Einstellungen festlegen",
@@ -180,11 +193,6 @@ private fun WeatherContent(snapshot: WeatherSnapshot, mode: WeatherMode) {
         modifier = Modifier.fillMaxWidth().padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = if (mode == WeatherMode.TODAY) "Heute" else "Morgen",
-            color = TextSecondary,
-            style = MaterialTheme.typography.titleSmall,
-        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
@@ -201,25 +209,134 @@ private fun WeatherContent(snapshot: WeatherSnapshot, mode: WeatherMode) {
                 style = heroStyle,
             )
         }
-        if (snapshot.nextHours.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-            ) {
-                snapshot.nextHours.forEach { code ->
-                    Text(weatherEmoji(code), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 24.sp))
+        ForecastChart(snapshot.nextHours, Modifier.fillMaxWidth().height(220.dp))
+    }
+}
+
+private val CurveColor = Color(0xFF4A7DB8)
+private val BarColor = Color(0xFF3B6FD4)
+
+/** 12-hour forecast chart: hour labels, weather emoji, temperature curve, rain bars (graph2.png style). */
+@Composable
+private fun ForecastChart(hours: List<HourForecast>, modifier: Modifier = Modifier) {
+    if (hours.isEmpty()) return
+    val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, color = TextPrimary)
+    val axisStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = TextSecondary)
+    val barLabelStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, color = TextPrimary)
+    val emojiStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 20.sp)
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val colW = w / hours.size
+        // Bands: labels (top), emoji, curve, rain bars (bottom).
+        val labelBand = h * 0.14f
+        val emojiBand = h * 0.30f
+        val curveBand = h * 0.34f
+        val barBand = h * 0.22f
+        val labelY = 0f
+        val emojiY = labelBand
+        val curveTop = labelBand + emojiBand
+        val barTop = curveTop + curveBand
+
+        // Hour labels — every hour if it fits, else every 2nd.
+        val label = { i: Int -> "%02d".format(hours[i].hour) }
+        val everyOther = textMeasurer.measure(label(0), labelStyle).size.width > colW * 0.9f
+        for (i in hours.indices) {
+            if (everyOther && i % 2 != 0) continue
+            val text = textMeasurer.measure(label(i), labelStyle)
+            drawIntoCanvas { canvas ->
+                canvas.save()
+                canvas.translate(i * colW + (colW - text.size.width) / 2f, labelY)
+                text.multiParagraph.paint(canvas)
+                canvas.restore()
+            }
+        }
+
+        // Weather emoji row.
+        for (i in hours.indices) {
+            val e = weatherEmoji(hours[i].code)
+            val text = textMeasurer.measure(e, emojiStyle)
+            drawIntoCanvas { canvas ->
+                canvas.save()
+                canvas.translate(i * colW + (colW - text.size.width) / 2f, emojiY)
+                text.multiParagraph.paint(canvas)
+                canvas.restore()
+            }
+        }
+
+        // Temperature curve (Catmull-Rom through cubic Bézier), scaled to the window's min/max.
+        val temps = hours.map { it.temp }
+        val tMin = temps.min()
+        val tMax = temps.max()
+        val pad = curveBand * 0.15f
+        fun tempY(t: Double): Float = when {
+            tMax == tMin -> curveTop + curveBand / 2f
+            else -> curveTop + pad + (1f - ((t - tMin) / (tMax - tMin)).toFloat()) * (curveBand - 2 * pad)
+        }
+
+        // Horizontal grid lines with temperature axis labels (max, middle, min).
+        val gridColor = Color(0xFF3A3D42)
+        val axisX = 44.dp.toPx()
+        val gridLeft = axisX + 4.dp.toPx()
+        val gridTemps = if (tMax == tMin) listOf(tMin) else listOf(tMax, (tMax + tMin) / 2.0, tMin)
+        for (t in gridTemps) {
+            val y = tempY(t)
+            drawLine(gridColor, Offset(gridLeft, y), Offset(w, y), strokeWidth = 1.dp.toPx())
+            val text = textMeasurer.measure("${t.toInt()}°", axisStyle)
+            drawIntoCanvas { canvas ->
+                canvas.save()
+                canvas.translate(0f, y - text.size.height / 2f)
+                text.multiParagraph.paint(canvas)
+                canvas.restore()
+            }
+        }
+
+        fun pointX(i: Int) = gridLeft + (w - gridLeft) * (i + 0.5f) / hours.size
+        val path = Path()
+        for (i in hours.indices) {
+            val x = pointX(i)
+            val y = tempY(temps[i])
+            if (i == 0) {
+                path.moveTo(x, y)
+            } else {
+                val x0 = pointX(i - 1); val y0 = tempY(temps[i - 1])
+                val xPrev = if (i >= 2) pointX(i - 2) else x0
+                val yPrev = if (i >= 2) tempY(temps[i - 2]) else y0
+                val xNext = if (i < hours.size - 1) pointX(i + 1) else x
+                val yNext = if (i < hours.size - 1) tempY(temps[i + 1]) else y
+                val c1x = x0 + (x - xPrev) / 6f
+                val c1y = y0 + (y - yPrev) / 6f
+                val c2x = x - (xNext - x0) / 6f
+                val c2y = y - (yNext - y0) / 6f
+                path.cubicTo(c1x, c1y, c2x, c2y, x, y)
+            }
+        }
+        drawPath(path, CurveColor, style = Stroke(width = 3.dp.toPx()))
+
+        // Rain bars, scaled to the window's max precipitation; nothing when all zero.
+        val maxPrecip = hours.maxOf { it.precip }
+        if (maxPrecip > 0.0) {
+            val barW = colW * 0.5f
+            for (i in hours.indices) {
+                val p = hours[i].precip
+                if (p <= 0.0) continue
+                val barH = (p / maxPrecip).toFloat() * barBand
+                val barTopY = barTop + barBand - barH
+                drawRect(
+                    color = BarColor,
+                    topLeft = Offset(pointX(i) - barW / 2f, barTopY),
+                    size = androidx.compose.ui.geometry.Size(barW, barH),
+                )
+                // Expected amount of rain above each bar.
+                val text = textMeasurer.measure("${"%.1f".format(p)} mm", barLabelStyle)
+                drawIntoCanvas { canvas ->
+                    canvas.save()
+                    canvas.translate(pointX(i) - text.size.width / 2f, barTopY - text.size.height - 2.dp.toPx())
+                    text.multiParagraph.paint(canvas)
+                    canvas.restore()
                 }
             }
         }
-        Text(
-            text = if (mode == WeatherMode.TODAY) "Höchste: ${day.tMax.toInt()} °C" else "Niedrigste: ${day.tMin.toInt()} °C",
-            color = TextPrimary,
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            text = "Regen: ${day.rainChance} %",
-            color = TextSecondary,
-            style = MaterialTheme.typography.titleMedium,
-        )
     }
 }

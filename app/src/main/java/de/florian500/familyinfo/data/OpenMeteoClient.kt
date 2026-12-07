@@ -21,6 +21,8 @@ private class CurrentResponse(
 private class HourlyResponse(
     val time: List<String> = emptyList(),
     val weather_code: List<Int?> = emptyList(),
+    val temperature_2m: List<Double?> = emptyList(),
+    val precipitation: List<Double?> = emptyList(),
 )
 
 @Serializable
@@ -43,7 +45,7 @@ class OpenMeteoClient(private val fetchText: suspend (url: String) -> String) {
     suspend fun forecast(lat: Double, lon: Double): WeatherSnapshot {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
             "&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min," +
-            "precipitation_probability_max&hourly=weather_code&forecast_days=3&timezone=auto"
+            "precipitation_probability_max&hourly=weather_code,temperature_2m,precipitation&forecast_days=3&timezone=auto"
         val body = fetchText(url)
         val resp = json.decodeFromString<ForecastResponse>(body)
 
@@ -60,9 +62,15 @@ class OpenMeteoClient(private val fetchText: suspend (url: String) -> String) {
             .indexOfFirst { it >= anchor }
             .takeIf { it in resp.hourly.time.indices }
             ?.let { start ->
-                (start until start + 12)
-                    .map { resp.hourly.weather_code.getOrNull(it) }
-                    .filterNotNull()
+                (start until start + 12).mapNotNull { i ->
+                    val time = resp.hourly.time.getOrNull(i) ?: return@mapNotNull null
+                    HourForecast(
+                        hour = time.substringAfter("T").substringBefore(":").toIntOrNull() ?: 0,
+                        code = resp.hourly.weather_code.getOrNull(i) ?: 0,
+                        temp = resp.hourly.temperature_2m.getOrNull(i) ?: 0.0,
+                        precip = resp.hourly.precipitation.getOrNull(i) ?: 0.0,
+                    )
+                }
             }
             ?: emptyList()
 

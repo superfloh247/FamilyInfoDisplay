@@ -44,9 +44,10 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: (
             .background(AppBackground)
             .systemBarsPadding(),
     ) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
-                .weight(1f)
+                .fillMaxSize()
                 .padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -75,17 +76,18 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: (
         segelwetter?.let { tile ->
             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                 tile.render()
-                Text(
-                    text = "⚙",
-                    color = TextSecondary,
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 18.dp, end = 22.dp)
-                        .clickable(onClick = onOpenSettings),
-                )
             }
         }
+        }
+        Text(
+            text = "⚙",
+            color = TextSecondary,
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 18.dp, end = 22.dp)
+                .clickable(onClick = onOpenSettings),
+        )
         }
     }
 }
