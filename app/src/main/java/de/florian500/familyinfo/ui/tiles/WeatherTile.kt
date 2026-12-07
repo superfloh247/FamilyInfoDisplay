@@ -34,6 +34,7 @@ import de.florian500.familyinfo.data.weatherMode
 import de.florian500.familyinfo.ui.theme.Alert
 import de.florian500.familyinfo.ui.theme.Ok
 import de.florian500.familyinfo.ui.theme.Warn
+import de.florian500.familyinfo.ui.theme.TextPrimary
 import de.florian500.familyinfo.ui.theme.TextSecondary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -220,7 +221,7 @@ private val BarColor = Color(0xFF3B6FD4)
 private fun ForecastChart(hours: List<HourForecast>, modifier: Modifier = Modifier) {
     if (hours.isEmpty()) return
     val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp)
+    val labelStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, color = TextPrimary)
     val emojiStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 20.sp)
     Canvas(modifier) {
         val w = size.width
