@@ -61,6 +61,13 @@ When in doubt, load the skill — don't guess whether it applies.
 Prefer unit tests (`app/src/test/`) for logic; instrumented tests
 (`app/src/androidTest/`) only when Android framework APIs are required.
 
+After a successful build, always deploy to the tablet and start the app:
+
+```bash
+./gradlew :app:installDebug
+adb shell monkey -p de.florian500.familyinfo -c android.intent.category.LAUNCHER 1
+```
+
 ## Architecture
 
 ```
