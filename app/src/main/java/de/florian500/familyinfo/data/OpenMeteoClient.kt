@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.ZonedDateTime
 
 private const val TAG = "OpenMeteo"
 private val json = Json { ignoreUnknownKeys = true }
@@ -56,23 +57,33 @@ class OpenMeteoClient(private val fetchText: suspend (url: String) -> String) {
         )
 
         // Anchor on the current LOCAL HOUR (not the exact minute) so the window starts at the
-        // current hour — matching Segelwetter's `localCurrentHour` (.slice(0,13)+':00'). Take next 12.
+        // current hour. TODAY mode: next 12 hours. TOMORROW mode: until tomorrow 20:00 (inclusive).
         val anchor = resp.current.time?.take(13)?.plus(":00") ?: ""
-        val nextHours = resp.hourly.time
-            .indexOfFirst { it >= anchor }
-            .takeIf { it in resp.hourly.time.indices }
-            ?.let { start ->
-                (start until start + 12).mapNotNull { i ->
-                    val time = resp.hourly.time.getOrNull(i) ?: return@mapNotNull null
-                    HourForecast(
-                        hour = time.substringAfter("T").substringBefore(":").toIntOrNull() ?: 0,
-                        code = resp.hourly.weather_code.getOrNull(i) ?: 0,
-                        temp = resp.hourly.temperature_2m.getOrNull(i) ?: 0.0,
-                        precip = resp.hourly.precipitation.getOrNull(i) ?: 0.0,
-                    )
-                }
+        val start = resp.hourly.time.indexOfFirst { it >= anchor }
+        val endExclusive = if (weatherMode(ZonedDateTime.now().hour) == WeatherMode.TODAY) {
+            (start + 12).coerceAtMost(resp.hourly.time.size)
+        } else {
+            val tomorrow = resp.daily.time.getOrNull(1)
+            if (tomorrow == null) {
+                (start + 12).coerceAtMost(resp.hourly.time.size)
+            } else {
+                val cutoff = "${tomorrow}T20:00"
+                resp.hourly.time.indexOfFirst { it > cutoff }.takeIf { it >= 0 } ?: resp.hourly.time.size
             }
-            ?: emptyList()
+        }
+        val nextHours = if (start in resp.hourly.time.indices && endExclusive > start) {
+            (start until endExclusive).mapNotNull { i ->
+                val time = resp.hourly.time.getOrNull(i) ?: return@mapNotNull null
+                HourForecast(
+                    hour = time.substringAfter("T").substringBefore(":").toIntOrNull() ?: 0,
+                    code = resp.hourly.weather_code.getOrNull(i) ?: 0,
+                    temp = resp.hourly.temperature_2m.getOrNull(i) ?: 0.0,
+                    precip = resp.hourly.precipitation.getOrNull(i) ?: 0.0,
+                )
+            }
+        } else {
+            emptyList()
+        }
 
         return WeatherSnapshot(
             fetchedAtMillis = System.currentTimeMillis(),

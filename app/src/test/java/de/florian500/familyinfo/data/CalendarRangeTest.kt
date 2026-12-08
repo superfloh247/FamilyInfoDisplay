@@ -69,4 +69,15 @@ class CalendarRangeTest {
         val events = CalendarRepository.expandToDays("Lange Reise", start, end, true, zone, LocalDate.of(2026, 11, 30), LocalDate.of(2026, 12, 3))
         assertEquals(3, events.size)
     }
+
+    @Test
+    fun per_day_end_is_clipped_to_end_of_that_day() {
+        val zone = ZoneId.of("Europe/Berlin")
+        val start = ZonedDateTime.of(2026, 11, 30, 15, 30, 0, 0, zone).toInstant().toEpochMilli()
+        val end = ZonedDateTime.of(2026, 12, 1, 9, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val events = CalendarRepository.expandToDays("Schicht", start, end, false, zone, LocalDate.of(2026, 11, 30), LocalDate.of(2026, 12, 3))
+        val day1End = ZonedDateTime.of(2026, 12, 1, 0, 0, 0, 0, zone).toInstant().toEpochMilli()
+        assertEquals(day1End, events[0].endMillis)
+        assertEquals(end, events[1].endMillis)
+    }
 }

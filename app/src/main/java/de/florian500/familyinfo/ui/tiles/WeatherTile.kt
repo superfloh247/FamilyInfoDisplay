@@ -216,7 +216,7 @@ private fun WeatherContent(snapshot: WeatherSnapshot, mode: WeatherMode) {
 private val CurveColor = Color(0xFF4A7DB8)
 private val BarColor = Color(0xFF3B6FD4)
 
-/** 12-hour forecast chart: hour labels, weather emoji, temperature curve, rain bars (graph2.png style). */
+/** Forecast chart: hour labels, weather emoji, temperature curve, rain bars (graph2.png style). */
 @Composable
 private fun ForecastChart(hours: List<HourForecast>, modifier: Modifier = Modifier) {
     if (hours.isEmpty()) return
@@ -239,7 +239,6 @@ private fun ForecastChart(hours: List<HourForecast>, modifier: Modifier = Modifi
         val curveTop = labelBand + emojiBand
         val barTop = curveTop + curveBand
 
-        // Hour labels — every hour if it fits, else every 2nd.
         val label = { i: Int -> "%02d".format(hours[i].hour) }
         val everyOther = textMeasurer.measure(label(0), labelStyle).size.width > colW * 0.9f
         for (i in hours.indices) {

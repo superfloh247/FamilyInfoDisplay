@@ -41,7 +41,7 @@ A shared family info display on one tablet: weather, today's/tomorrow's appointm
 ## 7. Features
 
 ### 7.1 Tile framework
-- Layout (fixed, 2 columns):
+- Layout (fixed, 2 columns, width ratio 1.618 : 1 — golden section, column 1 wider):
   - Column 1: weather tile on top (~1/3 of column height), calendar tile below (scrollable, fills the rest)
   - Column 2: Segelwetter WebView, full column height
 - Each topic = a tile entry (id, title, content builder, default-visible) in a central list

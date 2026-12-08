@@ -129,6 +129,9 @@ class CalendarRepository(private val context: Context) {
                 }
             }
         }
+        // Hide today's events that already ended (end before now).
+        val nowMillis = now.toInstant().toEpochMilli()
+        out.getValue(EventDay.TODAY).removeAll { it.endMillis <= nowMillis }
         out.getValue(EventDay.TODAY).sortBy { it.startMillis }
         out.getValue(EventDay.TOMORROW).sortBy { it.startMillis }
         out.getValue(EventDay.DAY_AFTER_TOMORROW).sortBy { it.startMillis }
@@ -168,7 +171,10 @@ class CalendarRepository(private val context: Context) {
             var day = startDay
             while (!day.isAfter(endDay)) {
                 if (!day.isBefore(windowStartDay) && day.isBefore(windowEndExclusive)) {
-                    result.add(CalendarEvent(title, day.atStartOfDay(zone).toInstant().toEpochMilli() + timeOffset, allDay))
+                    val dayStart = day.atStartOfDay(zone).toInstant().toEpochMilli()
+                    // Per-day end: the event's end clipped to the end of this day.
+                    val dayEnd = if (end <= dayStart) dayStart + 1 else minOf(end, dayStart + 24 * 60 * 60_000L)
+                    result.add(CalendarEvent(title, dayStart + timeOffset, allDay, dayEnd))
                 }
                 day = day.plusDays(1)
             }

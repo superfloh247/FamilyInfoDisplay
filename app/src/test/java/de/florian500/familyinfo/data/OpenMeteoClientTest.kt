@@ -11,7 +11,8 @@ class OpenMeteoClientTest {
             "&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min," +
             "precipitation_probability_max&hourly=weather_code,temperature_2m,precipitation&forecast_days=3&timezone=auto"
 
-    // Recorded Open-Meteo response shape (v1/forecast, 2 days + 13 hourly codes)
+    // Recorded Open-Meteo response shape (v1/forecast, 2 days + 13 hourly codes).
+    // current.time 2026-11-22T08:00 → TOMORROW mode → window ends 2026-11-23T20:00 inclusive.
     private val sampleJson = """
         {
           "latitude": 52.444476,
@@ -27,10 +28,11 @@ class OpenMeteoClientTest {
             "time": ["2026-11-22T08:00","2026-11-22T09:00","2026-11-22T10:00","2026-11-22T11:00",
                      "2026-11-22T12:00","2026-11-22T13:00","2026-11-22T14:00","2026-11-22T15:00",
                      "2026-11-22T16:00","2026-11-22T17:00","2026-11-22T18:00","2026-11-22T19:00",
-                     "2026-11-22T20:00"],
-            "weather_code": [1, 2, 3, 3, 2, 1, 0, 0, 1, 2, 3, 45, 56],
-            "temperature_2m": [8.0, 8.5, 9.0, 9.5, 10.0, 10.5, 11.0, 11.5, 11.0, 10.5, 10.0, 9.5, 9.0],
-            "precipitation": [0.0, 0.0, 0.1, 0.1, 0.0, 0.0, 0.0, 0.0, 0.2, 0.2, 0.0, 0.5, 0.5]
+                     "2026-11-22T20:00","2026-11-23T08:00","2026-11-23T19:00","2026-11-23T20:00",
+                     "2026-11-23T21:00"],
+            "weather_code": [1, 2, 3, 3, 2, 1, 0, 0, 1, 2, 3, 45, 56, 4, 5, 6, 7],
+            "temperature_2m": [8.0, 8.5, 9.0, 9.5, 10.0, 10.5, 11.0, 11.5, 11.0, 10.5, 10.0, 9.5, 9.0, 3.0, 12.0, 13.0, 12.0],
+            "precipitation": [0.0, 0.0, 0.1, 0.1, 0.0, 0.0, 0.0, 0.0, 0.2, 0.2, 0.0, 0.5, 0.5, 0.0, 0.1, 0.2, 0.3]
           }
         }
     """.trimIndent()
@@ -54,6 +56,8 @@ class OpenMeteoClientTest {
                 HourForecast(14, 0, 11.0, 0.0), HourForecast(15, 0, 11.5, 0.0),
                 HourForecast(16, 1, 11.0, 0.2), HourForecast(17, 2, 10.5, 0.2),
                 HourForecast(18, 3, 10.0, 0.0), HourForecast(19, 45, 9.5, 0.5),
+                HourForecast(20, 56, 9.0, 0.5), HourForecast(8, 4, 3.0, 0.0),
+                HourForecast(19, 5, 12.0, 0.1), HourForecast(20, 6, 13.0, 0.2),
             ),
             snap.nextHours,
         )
@@ -97,5 +101,39 @@ class OpenMeteoClientTest {
         val snap = client.forecast(52.444476, 13.675989)
         assertEquals(0, snap.today.rainChance)
         assertEquals(0, snap.tomorrow.rainChance)
+    }
+
+    // 3 days of hourly data; current time 2026-11-22T18:00 → TOMORROW mode → window ends 2026-11-23T20:00 inclusive.
+    private val multiDayJson = """
+        {
+          "current": { "time": "2026-11-22T18:00", "temperature_2m": 8.3 },
+          "daily": {
+            "time": ["2026-11-22", "2026-11-23", "2026-11-24"],
+            "temperature_2m_max": [12.1, 14.0, 13.0],
+            "temperature_2m_min": [5.2, -2.4, 1.0],
+            "precipitation_probability_max": [40, 70, 10]
+          },
+          "hourly": {
+            "time": ["2026-11-22T18:00","2026-11-22T19:00","2026-11-22T20:00",
+                     "2026-11-23T00:00","2026-11-23T12:00","2026-11-23T20:00","2026-11-23T21:00",
+                     "2026-11-24T08:00"],
+            "weather_code": [1, 2, 3, 4, 5, 6, 7, 8],
+            "temperature_2m": [8.0, 7.5, 7.0, 2.0, 9.0, 10.0, 9.0, 5.0],
+            "precipitation": [0.0, 0.1, 0.2, 0.0, 0.3, 0.4, 0.5, 0.0]
+          }
+        }
+    """.trimIndent()
+
+    @Test
+    fun tomorrow_mode_window_ends_at_tomorrow_20_inclusive() = runTest {
+        val client = OpenMeteoClient { multiDayJson }
+        val snap = client.forecast(52.444476, 13.675989)
+        assertEquals(
+            listOf(
+                HourForecast(18, 1, 8.0, 0.0), HourForecast(19, 2, 7.5, 0.1), HourForecast(20, 3, 7.0, 0.2),
+                HourForecast(0, 4, 2.0, 0.0), HourForecast(12, 5, 9.0, 0.3), HourForecast(20, 6, 10.0, 0.4),
+            ),
+            snap.nextHours,
+        )
     }
 }

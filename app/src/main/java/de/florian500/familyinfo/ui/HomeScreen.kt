@@ -53,7 +53,7 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: (
         ) {
         Column(
             modifier = Modifier
-                .weight(1f)
+                .weight(1.618f) // goldener Schnitt: linke Spalte breiter als rechte
                 .fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
