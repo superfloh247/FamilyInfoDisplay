@@ -13,6 +13,10 @@ The about screen shows this list in short form.
 - Terms: free for non-commercial use; attribution required
 - Where: `OpenMeteoClient.kt` — network requests only, no bundled data
 
+## Material Icons (AndroidX)
+- License: Apache License 2.0 — https://www.apache.org/licenses/LICENSE-2.0
+- Where: `material-icons-core` dependency, settings gear icon on the home screen
+
 ## Segelwetter page (florian500)
 - License: Beerware (kaffee: https://ko-fi.com/florian500)
 - Where: embedded by URL only (`SegelwetterTile.kt` WebView loads https://superfloh247.github.io/Segelwetter/)

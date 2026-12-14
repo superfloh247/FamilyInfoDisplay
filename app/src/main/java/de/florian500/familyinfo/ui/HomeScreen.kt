@@ -10,7 +10,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,13 +83,14 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: (
             }
         }
         }
-        Text(
-            text = "⚙",
-            color = TextSecondary,
-            style = MaterialTheme.typography.headlineSmall,
+        Icon(
+            imageVector = Icons.Filled.Settings,
+            contentDescription = "Einstellungen",
+            tint = TextSecondary,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(top = 18.dp, end = 22.dp)
+                .size(MaterialTheme.typography.headlineSmall.fontSize.value.dp) // gleiche Größe wie der Wetter-Toggle
                 .clickable(onClick = onOpenSettings),
         )
         }

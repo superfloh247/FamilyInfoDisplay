@@ -102,7 +102,7 @@ class CalendarRepository(private val context: Context) {
         )
         context.contentResolver.query(
             CalendarContract.Events.CONTENT_URI,
-            arrayOf(CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND, CalendarContract.Events.ALL_DAY),
+            arrayOf(CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND, CalendarContract.Events.ALL_DAY, CalendarContract.Events.EVENT_LOCATION),
             // Overlap test, not DTSTART-in-window: multi-day events that started before the
             // window (yesterday or earlier) still span today/tomorrow and must be included.
             "${CalendarContract.Events.DTSTART} < $second AND ${CalendarContract.Events.DTEND} >= $first",
@@ -113,13 +113,15 @@ class CalendarRepository(private val context: Context) {
             val startIdx = c.getColumnIndexOrThrow(CalendarContract.Events.DTSTART)
             val endIdx = c.getColumnIndexOrThrow(CalendarContract.Events.DTEND)
             val allDayIdx = c.getColumnIndexOrThrow(CalendarContract.Events.ALL_DAY)
+            val locationIdx = c.getColumnIndexOrThrow(CalendarContract.Events.EVENT_LOCATION)
             while (c.moveToNext()) {
                 val title = c.getString(titleIdx) ?: "(keine Bezeichnung)"
                 val start = c.getLong(startIdx)
                 val end = c.getLong(endIdx)
                 val allDay = c.getInt(allDayIdx) != 0
+                val location = c.getString(locationIdx)?.takeIf { it.isNotBlank() }
                 // Multi-day events produce one entry per day they span.
-                expandToDays(title, start, end, allDay, now.zone, windowStartDay, windowEndExclusive).forEach { e ->
+                expandToDays(title, start, end, allDay, now.zone, windowStartDay, windowEndExclusive, location).forEach { e ->
                     val day = when {
                         e.startMillis < tomorrowStart -> EventDay.TODAY
                         e.startMillis < dayAfterStart -> EventDay.TOMORROW
@@ -159,6 +161,7 @@ class CalendarRepository(private val context: Context) {
             zone: ZoneId,
             windowStartDay: LocalDate,
             windowEndExclusive: LocalDate,
+            location: String? = null,
         ): List<CalendarEvent> {
             val startDay = Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
             val endDay = when {
@@ -174,7 +177,7 @@ class CalendarRepository(private val context: Context) {
                     val dayStart = day.atStartOfDay(zone).toInstant().toEpochMilli()
                     // Per-day end: the event's end clipped to the end of this day.
                     val dayEnd = if (end <= dayStart) dayStart + 1 else minOf(end, dayStart + 24 * 60 * 60_000L)
-                    result.add(CalendarEvent(title, dayStart + timeOffset, allDay, dayEnd))
+                    result.add(CalendarEvent(title, dayStart + timeOffset, allDay, dayEnd, location))
                 }
                 day = day.plusDays(1)
             }

@@ -41,6 +41,14 @@ class CalendarRangeTest {
     }
 
     @Test
+    fun location_is_carried_through_expanded_days() {
+        val zone = ZoneId.of("Europe/Berlin")
+        val start = ZonedDateTime.of(2026, 11, 30, 9, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val events = CalendarRepository.expandToDays("Training", start, start + 3600_000, false, zone, LocalDate.of(2026, 11, 30), LocalDate.of(2026, 12, 3), "Sporthalle")
+        assertEquals("Sporthalle", events.single().location)
+    }
+
+    @Test
     fun single_day_all_day_event_with_dtend_equal_dtstart_still_renders() {
         val zone = ZoneId.of("Europe/Berlin")
         val start = ZonedDateTime.of(2026, 11, 30, 0, 0, 0, 0, zone).toInstant().toEpochMilli()

@@ -39,6 +39,11 @@ private val thirdPartyLicenses = listOf(
         note = "Weather API; free for non-commercial use",
     ),
     ThirdPartyLicense(
+        name = "Material Icons (AndroidX)",
+        license = "Apache License 2.0 — https://www.apache.org/licenses/LICENSE-2.0",
+        note = "Settings gear icon (`material-icons-core`)",
+    ),
+    ThirdPartyLicense(
         name = "Segelwetter page (florian500)",
         license = "Beerware — https://ko-fi.com/florian500",
         note = "Embedded by URL only; the page itself also uses OSM contributors (ODbL), Leaflet (BSD-2-Clause), EOT20 tide model (DGFI/TUM)",

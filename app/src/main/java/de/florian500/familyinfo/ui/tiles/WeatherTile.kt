@@ -36,6 +36,8 @@ import de.florian500.familyinfo.data.displayFor
 import de.florian500.familyinfo.data.weatherMode
 import de.florian500.familyinfo.ui.theme.Alert
 import de.florian500.familyinfo.ui.theme.Ok
+import de.florian500.familyinfo.ui.theme.TempCold
+import de.florian500.familyinfo.ui.theme.TempMild
 import de.florian500.familyinfo.ui.theme.Warn
 import de.florian500.familyinfo.ui.theme.TextPrimary
 import de.florian500.familyinfo.ui.theme.TextSecondary
@@ -222,25 +224,23 @@ private fun weatherEmoji(code: Int): String = when (code) {
     else -> "❓"
 }
 
+/** Hero temperature bands: kalt blau, gemäßigt grün/gelb, angenehm warm orange, heiß rot. */
+internal fun tempColor(t: Double): Color = when {
+    t < 5 -> TempCold
+    t < 14 -> Ok
+    t < 22 -> TempMild
+    t < 30 -> Warn
+    else -> Alert
+}
+
 @Composable
 private fun WeatherContent(snapshot: WeatherSnapshot, mode: WeatherMode) {
     val day = if (mode == WeatherMode.TODAY) snapshot.today else snapshot.tomorrow
-    val statusColor = when {
-        day.rainChance == 0 -> Ok
-        day.rainChance < 50 -> Warn
-        else -> Alert
-    }
-    val icon = when {
-        day.rainChance >= 50 -> "☔️"
-        day.rainChance >= 20 -> "☁️"
-        else -> "☀️"
-    }
-    val iconColor = when {
-        day.rainChance >= 50 -> Color(0xFF6BC5F8)
-        day.rainChance >= 20 -> Color(0xFFB0BEC5)
-        else -> Color(0xFFFFD60A)
-    }
-    val heroStyle = MaterialTheme.typography.displayLarge.copy(fontSize = 68.sp)
+    // Icon comes from the hours shown in the chart below: the hour with the most precipitation
+    // (all zero -> the first hour, i.e. the current sky condition).
+    val icon = weatherEmoji(snapshot.nextHours.maxByOrNull { it.precip }?.code ?: 0)
+    val temp = if (mode == WeatherMode.TODAY) snapshot.currentTemp else day.tMax
+    val heroStyle = MaterialTheme.typography.displayLarge.copy(fontSize = 90.sp)
     Column(
         modifier = Modifier.fillMaxWidth().padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -250,14 +250,14 @@ private fun WeatherContent(snapshot: WeatherSnapshot, mode: WeatherMode) {
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(icon, color = iconColor, style = heroStyle)
+            Text(icon, style = heroStyle)
             Text(
                 text = if (mode == WeatherMode.TODAY) {
                     "${snapshot.currentTemp.toInt()} °C"
                 } else {
                     "${day.tMin.toInt()} °C / ${day.tMax.toInt()} °C"
                 },
-                color = statusColor,
+                color = tempColor(temp),
                 style = heroStyle,
             )
         }
@@ -280,7 +280,12 @@ private fun ForecastChart(hours: List<HourForecast>, modifier: Modifier = Modifi
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        val colW = w / hours.size
+        // Eine Spalte pro Stunde: Achsenlabels links, danach ein gemeinsames Raster für
+        // Stundenlabel, Icon, Kurvenpunkt und Regenbalken.
+        val axisX = 44.dp.toPx()
+        val gridLeft = axisX + 4.dp.toPx()
+        val colW = (w - gridLeft) / hours.size
+        val colX = { i: Int -> gridLeft + colW * (i + 0.5f) }
         // Bands: labels (top), emoji, curve, rain bars (bottom).
         val labelBand = h * 0.14f
         val emojiBand = h * 0.30f
@@ -298,7 +303,7 @@ private fun ForecastChart(hours: List<HourForecast>, modifier: Modifier = Modifi
             val text = textMeasurer.measure(label(i), labelStyle)
             drawIntoCanvas { canvas ->
                 canvas.save()
-                canvas.translate(i * colW + (colW - text.size.width) / 2f, labelY)
+                canvas.translate(colX(i) - text.size.width / 2f, labelY)
                 text.multiParagraph.paint(canvas)
                 canvas.restore()
             }
@@ -310,7 +315,7 @@ private fun ForecastChart(hours: List<HourForecast>, modifier: Modifier = Modifi
             val text = textMeasurer.measure(e, emojiStyle)
             drawIntoCanvas { canvas ->
                 canvas.save()
-                canvas.translate(i * colW + (colW - text.size.width) / 2f, emojiY)
+                canvas.translate(colX(i) - text.size.width / 2f, emojiY)
                 text.multiParagraph.paint(canvas)
                 canvas.restore()
             }
@@ -328,8 +333,6 @@ private fun ForecastChart(hours: List<HourForecast>, modifier: Modifier = Modifi
 
         // Horizontal grid lines with temperature axis labels (max, middle, min).
         val gridColor = Color(0xFF3A3D42)
-        val axisX = 44.dp.toPx()
-        val gridLeft = axisX + 4.dp.toPx()
         val gridTemps = if (tMax == tMin) listOf(tMin) else listOf(tMax, (tMax + tMin) / 2.0, tMin)
         for (t in gridTemps) {
             val y = tempY(t)
@@ -343,18 +346,17 @@ private fun ForecastChart(hours: List<HourForecast>, modifier: Modifier = Modifi
             }
         }
 
-        fun pointX(i: Int) = gridLeft + (w - gridLeft) * (i + 0.5f) / hours.size
         val path = Path()
         for (i in hours.indices) {
-            val x = pointX(i)
+            val x = colX(i)
             val y = tempY(temps[i])
             if (i == 0) {
                 path.moveTo(x, y)
             } else {
-                val x0 = pointX(i - 1); val y0 = tempY(temps[i - 1])
-                val xPrev = if (i >= 2) pointX(i - 2) else x0
+                val x0 = colX(i - 1); val y0 = tempY(temps[i - 1])
+                val xPrev = if (i >= 2) colX(i - 2) else x0
                 val yPrev = if (i >= 2) tempY(temps[i - 2]) else y0
-                val xNext = if (i < hours.size - 1) pointX(i + 1) else x
+                val xNext = if (i < hours.size - 1) colX(i + 1) else x
                 val yNext = if (i < hours.size - 1) tempY(temps[i + 1]) else y
                 val c1x = x0 + (x - xPrev) / 6f
                 val c1y = y0 + (y - yPrev) / 6f
@@ -376,14 +378,14 @@ private fun ForecastChart(hours: List<HourForecast>, modifier: Modifier = Modifi
                 val barTopY = barTop + barBand - barH
                 drawRect(
                     color = BarColor,
-                    topLeft = Offset(pointX(i) - barW / 2f, barTopY),
+                    topLeft = Offset(colX(i) - barW / 2f, barTopY),
                     size = androidx.compose.ui.geometry.Size(barW, barH),
                 )
                 // Expected amount of rain above each bar.
                 val text = textMeasurer.measure("${"%.1f".format(p)} mm", barLabelStyle)
                 drawIntoCanvas { canvas ->
                     canvas.save()
-                    canvas.translate(pointX(i) - text.size.width / 2f, barTopY - text.size.height - 2.dp.toPx())
+                    canvas.translate(colX(i) - text.size.width / 2f, barTopY - text.size.height - 2.dp.toPx())
                     text.multiParagraph.paint(canvas)
                     canvas.restore()
                 }

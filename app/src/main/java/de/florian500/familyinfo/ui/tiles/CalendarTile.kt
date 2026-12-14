@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import de.florian500.familyinfo.data.CalendarEvent
 import de.florian500.familyinfo.data.CalendarRepository
 import de.florian500.familyinfo.data.EventDay
@@ -84,9 +85,11 @@ private fun EventList(today: List<CalendarEvent>, tomorrow: List<CalendarEvent>,
         Text("Keine Termine", color = TextSecondary, modifier = Modifier.fillMaxSize(), textAlign = TextAlign.Center)
     } else {
         val baseDate = LocalDate.now()
+        // Termine von heute +2pt gegenüber den anderen Tagen (titleMedium ist 16.sp).
+        val todayStyle = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp)
         LazyColumn(modifier = Modifier.fillMaxSize()) {
             item { DayHeader("Heute", baseDate, today.size) }
-            if (today.isEmpty()) item { EmptyDay() } else items(today) { EventRow(it) }
+            if (today.isEmpty()) item { EmptyDay() } else items(today) { EventRow(it, todayStyle) }
             item { DayHeader("Morgen", baseDate.plusDays(1), tomorrow.size) }
             if (tomorrow.isEmpty()) item { EmptyDay() } else items(tomorrow) { EventRow(it) }
             item { DayHeader("Übermorgen", baseDate.plusDays(2), dayAfter.size) }
@@ -112,15 +115,20 @@ private fun EmptyDay() {
 }
 
 @Composable
-private fun EventRow(event: CalendarEvent) {
+private fun EventRow(event: CalendarEvent, style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.titleMedium) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Text(
             text = if (event.allDay) "ganztägig" else timeOf(event.startMillis),
             color = Accent,
-            style = MaterialTheme.typography.titleMedium,
+            style = style,
             modifier = Modifier.widthIn(min = 96.dp),
         )
-        Text(text = event.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(text = event.title, color = TextPrimary, style = style)
+            event.location?.let {
+                Text(it, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
 }
 
