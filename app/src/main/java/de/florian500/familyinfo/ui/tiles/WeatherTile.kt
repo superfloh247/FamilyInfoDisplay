@@ -2,15 +2,20 @@ package de.florian500.familyinfo.ui.tiles
 
 import android.util.Log
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -30,9 +35,10 @@ import de.florian500.familyinfo.data.HourForecast
 import de.florian500.familyinfo.data.OpenMeteoClient
 import de.florian500.familyinfo.data.WeatherMode
 import de.florian500.familyinfo.data.WeatherSnapshot
-import de.florian500.familyinfo.data.weatherMode
+import de.florian500.familyinfo.data.effectiveMode
 import de.florian500.familyinfo.ui.theme.Alert
 import de.florian500.familyinfo.ui.theme.Ok
+import de.florian500.familyinfo.ui.theme.PanelBorder
 import de.florian500.familyinfo.ui.theme.Warn
 import de.florian500.familyinfo.ui.theme.TextPrimary
 import de.florian500.familyinfo.ui.theme.TextSecondary
@@ -54,12 +60,38 @@ sealed interface WeatherState {
 
 /** Owns the fetch loop (immediate fetch, then every 15 min at :05/:20/:35/:50). Failure keeps the stale snapshot (Review Focus #2). */
 class WeatherController(private val client: OpenMeteoClient) {
-    private val _state = MutableStateFlow<WeatherState>(WeatherState.NoLocation)
+    internal val _state = MutableStateFlow<WeatherState>(WeatherState.NoLocation)
     val state: StateFlow<WeatherState> = _state
     private var refreshJob: Job? = null
+    private var scope: CoroutineScope? = null
+    private var location: GeoPoint? = null
+
+    /** Manual Heute/Morgen choice from the tile toggle; null = time-based mode. */
+    private val _override = MutableStateFlow<WeatherMode?>(null)
+
+    private fun currentMode(): WeatherMode = effectiveMode(_override.value, ZonedDateTime.now().hour)
+
+    /** Flip today ↔ tomorrow. The chart window depends on the mode, so refetch immediately. */
+    fun toggleMode() {
+        val next = if (currentMode() == WeatherMode.TODAY) WeatherMode.TOMORROW else WeatherMode.TODAY
+        _override.value = next
+        (_state.value as? WeatherState.Data)?.let { _state.value = it.copy(mode = next) }
+        val loc = location ?: return
+        scope?.launch {
+            val snapshot = try {
+                client.forecast(loc.lat, loc.lon, next)
+            } catch (e: Exception) {
+                Log.e("WeatherController", "forecast failed", e)
+                null
+            }
+            if (snapshot != null) _state.value = WeatherState.Data(snapshot, next)
+        }
+    }
 
     fun start(scope: CoroutineScope, location: GeoPoint?) {
         refreshJob?.cancel()
+        this.scope = scope
+        this.location = location
         if (location == null) {
             _state.value = WeatherState.NoLocation
             return
@@ -68,8 +100,9 @@ class WeatherController(private val client: OpenMeteoClient) {
             _state.value = WeatherState.Loading
             var last: WeatherSnapshot? = null
             while (true) {
+                val mode = currentMode()
                 val snapshot = try {
-                    client.forecast(location.lat, location.lon)
+                    client.forecast(location.lat, location.lon, mode)
                 } catch (e: Exception) {
                     Log.e("WeatherController", "forecast failed", e)
                     // No snapshot yet -> surface the failure; otherwise keep the stale one (Review Focus #2).
@@ -78,7 +111,7 @@ class WeatherController(private val client: OpenMeteoClient) {
                 }
                 last = snapshot
                 if (snapshot != null) {
-                    _state.value = WeatherState.Data(snapshot, weatherMode(ZonedDateTime.now().hour))
+                    _state.value = WeatherState.Data(snapshot, mode)
                 }
                 delay(millisUntilNextRefresh(ZonedDateTime.now()))
             }
@@ -111,7 +144,25 @@ class WeatherTile(val controller: WeatherController) : FamilyTile {
             is WeatherState.Data -> "$title · " + if (st.mode == WeatherMode.TODAY) "Heute" else "Morgen"
             else -> title
         }
-        Panel(modifier = Modifier.fillMaxWidth(), title = panelTitle) {
+        Panel(
+            modifier = Modifier.fillMaxWidth(),
+            title = panelTitle,
+            trailing = if (s is WeatherState.Data) {
+                {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .background(PanelBorder, shape = CircleShape)
+                            .clickable(onClick = controller::toggleMode),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(text = "⇅", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            } else {
+                null
+            },
+        ) {
             when (val st = s) {
                 is WeatherState.NoLocation -> Text(
                     text = "Standort in den Einstellungen festlegen",

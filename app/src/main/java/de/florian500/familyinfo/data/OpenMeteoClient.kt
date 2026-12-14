@@ -7,7 +7,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.net.HttpURLConnection
 import java.net.URL
-import java.time.ZonedDateTime
 
 private const val TAG = "OpenMeteo"
 private val json = Json { ignoreUnknownKeys = true }
@@ -43,7 +42,7 @@ private class DailyResponse(
 
 class OpenMeteoClient(private val fetchText: suspend (url: String) -> String) {
 
-    suspend fun forecast(lat: Double, lon: Double): WeatherSnapshot {
+    suspend fun forecast(lat: Double, lon: Double, mode: WeatherMode): WeatherSnapshot {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
             "&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min," +
             "precipitation_probability_max&hourly=weather_code,temperature_2m,precipitation&forecast_days=3&timezone=auto"
@@ -60,7 +59,7 @@ class OpenMeteoClient(private val fetchText: suspend (url: String) -> String) {
         // current hour. TODAY mode: next 12 hours. TOMORROW mode: until tomorrow 20:00 (inclusive).
         val anchor = resp.current.time?.take(13)?.plus(":00") ?: ""
         val start = resp.hourly.time.indexOfFirst { it >= anchor }
-        val endExclusive = if (weatherMode(ZonedDateTime.now().hour) == WeatherMode.TODAY) {
+        val endExclusive = if (mode == WeatherMode.TODAY) {
             (start + 12).coerceAtMost(resp.hourly.time.size)
         } else {
             val tomorrow = resp.daily.time.getOrNull(1)

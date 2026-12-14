@@ -43,7 +43,7 @@ class OpenMeteoClientTest {
     fun parses_recorded_response_and_requests_exact_url() = runTest {
         var requested: String? = null
         val client = OpenMeteoClient { url -> requested = url; sampleJson }
-        val snap = client.forecast(52.444476, 13.675989)
+        val snap = client.forecast(52.444476, 13.675989, WeatherMode.TOMORROW)
         assertEquals(expectedUrl, requested)
         assertEquals(8.3, snap.currentTemp, 0.0001)
         assertEquals(DayForecast(5.2, 12.1, 40), snap.today)
@@ -84,7 +84,7 @@ class OpenMeteoClientTest {
             }
         """.trimIndent()
         val client = OpenMeteoClient { truncatedJson }
-        val snap = client.forecast(52.444476, 13.675989)
+        val snap = client.forecast(52.444476, 13.675989, WeatherMode.TOMORROW)
         assertEquals(
             listOf(
                 HourForecast(8, 1, 8.0, 0.0),
@@ -98,7 +98,7 @@ class OpenMeteoClientTest {
     @Test
     fun null_rain_probability_defaults_to_zero() = runTest {
         val client = OpenMeteoClient { nullRainJson }
-        val snap = client.forecast(52.444476, 13.675989)
+        val snap = client.forecast(52.444476, 13.675989, WeatherMode.TOMORROW)
         assertEquals(0, snap.today.rainChance)
         assertEquals(0, snap.tomorrow.rainChance)
     }
@@ -127,7 +127,7 @@ class OpenMeteoClientTest {
     @Test
     fun tomorrow_mode_window_ends_at_tomorrow_20_inclusive() = runTest {
         val client = OpenMeteoClient { multiDayJson }
-        val snap = client.forecast(52.444476, 13.675989)
+        val snap = client.forecast(52.444476, 13.675989, WeatherMode.TOMORROW)
         assertEquals(
             listOf(
                 HourForecast(18, 1, 8.0, 0.0), HourForecast(19, 2, 7.5, 0.1), HourForecast(20, 3, 7.0, 0.2),
