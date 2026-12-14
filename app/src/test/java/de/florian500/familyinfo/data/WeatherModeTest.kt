@@ -11,13 +11,16 @@ class WeatherModeTest {
     @Test fun hour_23_is_tomorrow() = assertEquals(WeatherMode.TOMORROW, weatherMode(23))
     @Test fun hour_0_is_tomorrow() = assertEquals(WeatherMode.TOMORROW, weatherMode(0))
 
-    @Test fun override_beats_time_based_mode() {
-        assertEquals(WeatherMode.TOMORROW, effectiveMode(WeatherMode.TOMORROW, 10))
-        assertEquals(WeatherMode.TODAY, effectiveMode(WeatherMode.TODAY, 20))
+    @Test fun today_window_shows_today_and_offers_toggle() {
+        assertEquals(WeatherMode.TODAY to true, displayFor(10, null))
     }
 
-    @Test fun no_override_uses_time_based_mode() {
-        assertEquals(WeatherMode.TODAY, effectiveMode(null, 10))
-        assertEquals(WeatherMode.TOMORROW, effectiveMode(null, 20))
+    @Test fun today_window_toggle_choice_persists() {
+        assertEquals(WeatherMode.TOMORROW to true, displayFor(10, WeatherMode.TOMORROW))
+    }
+
+    @Test fun tomorrow_window_wins_and_hides_toggle() {
+        assertEquals(WeatherMode.TOMORROW to false, displayFor(20, null))
+        assertEquals(WeatherMode.TOMORROW to false, displayFor(20, WeatherMode.TODAY))
     }
 }
