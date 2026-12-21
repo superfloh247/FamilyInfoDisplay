@@ -4,13 +4,13 @@ Status: complete v12 (pending approval)
 Date: 2026-11-21
 
 ## 1. Intent & Why
-A shared family info display on one tablet: weather, today's/tomorrow's appointments, and sailing weather (Segelwetter) visible at a glance.
+A shared family info display on one tablet: weather, today's/tomorrow's appointments, and sports weather (Sportwetter — Segelwetter or Skiwetter) visible at a glance.
 
 ## 2. Goals
 - Tile-based home screen: one tile per topic
 - Weather tile: today's forecast 06:00–16:00, tomorrow's forecast 16:00–06:00
 - Today's + tomorrow's appointments from the family's Google Calendar
-- Segelwetter page embedded
+- Sportwetter page embedded (Segelwetter or Skiwetter, selectable in settings)
 - New topics easy to add; every tile hideable, hidden tiles restorable
 
 ## 3. Non-Goals
@@ -31,7 +31,7 @@ A shared family info display on one tablet: weather, today's/tomorrow's appointm
 - Normal app (no kiosk, no boot autostart); screen stays on while the app is in the foreground (KEEP_SCREEN_ON)
 - UI language: German (all labels, tile titles, and user-facing strings)
 - Permissions: READ_CALENDAR, ACCESS_FINE_LOCATION (both requested once at first use)
-- WebView for the Segelwetter tile
+- WebView for the Sportwetter tile
 - AndroidX DataStore for tile visibility and settings
 - Third-party resources and licenses documented in `THIRD_PARTY_LICENSES.md` (repo) and shown on the about screen (section 7.7)
 
@@ -43,7 +43,7 @@ A shared family info display on one tablet: weather, today's/tomorrow's appointm
 ### 7.1 Tile framework
 - Layout (fixed, 2 columns, width ratio 1.618 : 1 — golden section, column 1 wider):
   - Column 1: weather tile on top (~1/3 of column height), calendar tile below (scrollable, fills the rest)
-  - Column 2: Segelwetter WebView, full column height
+  - Column 2: Sportwetter WebView, full column height
 - Each topic = a tile entry (id, title, content builder, default-visible) in a central list
 - Visibility stored per tile id; a hidden tile's slot collapses and its column's remaining tiles expand
 - New topics beyond the 3 are appended to the grid (layout for 4+ tiles chosen at that time)
@@ -61,13 +61,17 @@ A shared family info display on one tablet: weather, today's/tomorrow's appointm
 - Shows today's and tomorrow's events (time + title), all synced calendars
 - Constraint: the family's Google account must be signed in and calendar sync enabled on the tablet
 
-### 7.4 Segelwetter tile
-- WebView loading https://superfloh247.github.io/Segelwetter/
+### 7.4 Sportwetter tile
+- WebView loading the selected sports-weather page:
+  - Segelwetter: https://superfloh247.github.io/Segelwetter/
+  - Skiwetter: https://superfloh247.github.io/Skiwetter/
+- Which page is shown is chosen in settings (radio group, one active); persisted to DataStore
 - Needs network; simple offline fallback text
 
 ### 7.5 Settings screen
 - Entry: settings icon on the home screen
 - Tile visibility: all tiles with on/off switches, persisted to DataStore
+- Sportwetter content: radio group with exactly one active choice (Segelwetter / Skiwetter), persisted to DataStore
 - Weather location:
   - "Locate me" button: gets current device location (ACCESS_FINE_LOCATION, one-time prompt) and fills the coordinate field
   - Input field for coordinates (lat, lon), editable by hand
@@ -88,6 +92,7 @@ A shared family info display on one tablet: weather, today's/tomorrow's appointm
   - Inter font — SIL Open Font License 1.1 (https://openfontlicense.org/), by Rasmus Andersson
   - Open-Meteo weather API — Creative Commons Attribution 4.0 for data products (https://open-meteo.com/#disclaimer), free for non-commercial use
   - Segelwetter page (florian500) — Beerware license (kaffee: https://ko-fi.com/florian500); the page also states: OpenStreetMap contributors (ODbL), Leaflet (BSD-2-Clause), Open-Meteo terms, EOT20 tide model (DGFI/TUM). We only embed the page by URL, so these apply to the page itself
+  - Skiwetter page (florian500) — Beerware license (kaffee: https://ko-fi.com/florian500, stated on the page); the page also states: OpenStreetMap contributors (ODbL), Leaflet (BSD-2-Clause), Inter (OFL), Open-Meteo terms, GeoSphere Austria. We only embed the page by URL, so these apply to the page itself
 - Licenses kept in a single source of truth: `THIRD_PARTY_LICENSES.md` in the repo; the about screen shows the short list and links, full license texts not bundled in-app (out of scope — one line per resource is enough for this app)
 
 ## 8. Data

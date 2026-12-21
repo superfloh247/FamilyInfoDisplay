@@ -17,25 +17,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import de.florian500.familyinfo.data.SportMode
 import de.florian500.familyinfo.ui.theme.PanelBackground
 import de.florian500.familyinfo.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import java.time.Duration
 import java.time.LocalDateTime
 
-private const val PAGE_URL = "https://superfloh247.github.io/Segelwetter/"
-
-class SegelwetterTile : FamilyTile {
-    override val id: String = "segelwetter"
-    override val title: String = "Segelwetter"
+class SportwetterTile(private val mode: StateFlow<SportMode>) : FamilyTile {
+    override val id: String = "sportwetter"
+    override val title: String = "Sportwetter"
     override val defaultVisible: Boolean = true
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -45,6 +46,7 @@ class SegelwetterTile : FamilyTile {
         val webViewHolder = remember { arrayOfNulls<WebView>(1) }
         var errorVisible by remember { mutableStateOf(false) }
         val lifecycle = LocalLifecycleOwner.current.lifecycle
+        val currentMode = mode.collectAsState().value
 
         DisposableEffect(lifecycle) {
             val observer = LifecycleEventObserver { _, event ->
@@ -58,15 +60,16 @@ class SegelwetterTile : FamilyTile {
             onDispose { lifecycle.removeObserver(observer) }
         }
 
-        // Sailing weather refreshes hourly: reload the page at :05 each hour.
-        LaunchedEffect(Unit) {
+        // Reload on mode change (Segelwetter ↔ Skiwetter), then hourly at :05.
+        LaunchedEffect(currentMode) {
+            webViewHolder[0]?.loadUrl(currentMode.url)
             while (true) {
                 val now = LocalDateTime.now()
                 val nextFive = now.toLocalDate()
                     .atTime(now.toLocalTime().withMinute(5).withSecond(0).withNano(0))
                 val target = if (nextFive <= now) nextFive.plusHours(1) else nextFive
                 delay(Duration.between(now, target).toMillis())
-                webViewHolder[0]?.loadUrl(PAGE_URL)
+                webViewHolder[0]?.loadUrl(currentMode.url)
             }
         }
 
@@ -90,7 +93,6 @@ class SegelwetterTile : FamilyTile {
                                 }
                             }
                             webChromeClient = object : WebChromeClient() {}
-                            loadUrl(PAGE_URL)
                         }
                     },
                     modifier = Modifier.fillMaxSize(),

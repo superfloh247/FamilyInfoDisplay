@@ -3,6 +3,9 @@ package de.florian500.familyinfo.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.mutablePreferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -39,6 +42,40 @@ class SettingsRepositoryTest {
         repo.setLocation(GeoPoint(52.44, 13.67))
         assertEquals(GeoPoint(52.44, 13.67), repo.location.first())
     }
+
+    @Test
+    fun sport_mode_round_trip_and_default() = runBlocking {
+        val repo = newRepo()
+        assertEquals(SportMode.SEGEL, repo.sportMode.first())
+        repo.setSportMode(SportMode.SKI)
+        assertEquals(SportMode.SKI, repo.sportMode.first())
+        repo.setSportMode(SportMode.SEGEL)
+        assertEquals(SportMode.SEGEL, repo.sportMode.first())
+    }
+
+    @Test
+    fun unknown_stored_sport_mode_falls_back_to_segel() = runBlocking {
+        val repo = SettingsRepository(FakeDataStore(prefsOf("sport_mode" to "SEGELWETTER")))
+        assertEquals(SportMode.SEGEL, repo.sportMode.first())
+    }
+
+    @Test
+    fun legacy_segelwetter_hidden_id_maps_to_sportwetter() = runBlocking {
+        val repo = SettingsRepository(FakeDataStore(prefsOf("hidden_tiles" to setOf("segelwetter"))))
+        assertEquals(setOf("sportwetter"), repo.hiddenTileIds.first())
+    }
+}
+
+/** In-memory [Preferences] built from plain values, so tests can seed legacy keys. */
+private fun prefsOf(vararg entries: Pair<String, Any>): Preferences {
+    val prefs = mutablePreferencesOf()
+    for ((key, value) in entries) {
+        when (value) {
+            is String -> prefs[stringPreferencesKey(key)] = value
+            is Set<*> -> prefs[stringSetPreferencesKey(key)] = value.filterIsInstance<String>().toSet()
+        }
+    }
+    return prefs
 }
 
 /**

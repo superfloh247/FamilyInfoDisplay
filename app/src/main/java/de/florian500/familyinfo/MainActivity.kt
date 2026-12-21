@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import de.florian500.familyinfo.data.CalendarRepository
 import de.florian500.familyinfo.data.SettingsRepository
+import de.florian500.familyinfo.data.SportMode
 import de.florian500.familyinfo.ui.AboutScreen
 import de.florian500.familyinfo.ui.HomeScreen
 import de.florian500.familyinfo.ui.SettingsScreen
@@ -76,9 +77,11 @@ class MainActivity : ComponentActivity() {
                 var screen by remember { mutableStateOf(Screen.HOME) }
                 val hidden by settingsRepo.hiddenTileIds.collectAsStateWithLifecycle(initialValue = emptySet())
                 val location by settingsRepo.location.collectAsStateWithLifecycle(initialValue = null)
+                val sportMode by settingsRepo.sportMode.collectAsStateWithLifecycle(initialValue = SportMode.SEGEL)
                 LaunchedEffect(location) {
                     TileRegistry.weatherController.start(lifecycleScope, location)
                 }
+                LaunchedEffect(sportMode) { TileRegistry.sportMode.value = sportMode }
                 when (screen) {
                     Screen.HOME -> HomeScreen(hidden = hidden, calendarTile = calendarTile) {
                         screen = Screen.SETTINGS

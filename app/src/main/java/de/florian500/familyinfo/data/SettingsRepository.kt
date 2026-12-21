@@ -17,10 +17,19 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     private object Keys {
         val HIDDEN_TILES = stringSetPreferencesKey("hidden_tiles")
         val LOCATION = stringPreferencesKey("location")
+        val SPORT_MODE = stringPreferencesKey("sport_mode")
     }
 
     val hiddenTileIds: Flow<Set<String>> =
-        dataStore.data.map { prefs -> prefs[Keys.HIDDEN_TILES] ?: emptySet() }
+        dataStore.data.map { prefs ->
+            val stored = prefs[Keys.HIDDEN_TILES] ?: emptySet()
+            // legacy id from the Segelwetter → Sportwetter rename
+            val migrated = stored - "segelwetter"
+            if ("segelwetter" in stored) migrated + "sportwetter" else migrated
+        }
+
+    val sportMode: Flow<SportMode> =
+        dataStore.data.map { prefs -> sportModeFrom(prefs[Keys.SPORT_MODE]) }
 
     val location: Flow<GeoPoint?> =
         dataStore.data.map { prefs ->
@@ -37,6 +46,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             val current = prefs[Keys.HIDDEN_TILES] ?: emptySet()
             prefs[Keys.HIDDEN_TILES] = if (visible) current - id else current + id
         }
+    }
+
+    suspend fun setSportMode(mode: SportMode) {
+        dataStore.edit { prefs -> prefs[Keys.SPORT_MODE] = mode.name }
     }
 
     suspend fun setLocation(point: GeoPoint) {

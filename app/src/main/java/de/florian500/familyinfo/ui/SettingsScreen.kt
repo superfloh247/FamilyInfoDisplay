@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.florian500.familyinfo.data.GeoPoint
 import de.florian500.familyinfo.data.locateByIp
 import de.florian500.familyinfo.data.SettingsRepository
+import de.florian500.familyinfo.data.SportMode
 import de.florian500.familyinfo.ui.tiles.FamilyTile
 import de.florian500.familyinfo.ui.tiles.TileRegistry
 import de.florian500.familyinfo.ui.theme.Accent
@@ -53,7 +55,7 @@ import de.florian500.familyinfo.ui.theme.TextPrimary
 import de.florian500.familyinfo.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 
-/** All toggleable tiles, fixed order: weather, calendar, segelwetter (calendar injected). */
+/** All toggleable tiles, fixed order: weather, calendar, sportwetter (calendar injected). */
 fun allToggleableTiles(calendarTile: FamilyTile): List<FamilyTile> {
     val base = TileRegistry.all.toMutableList()
     base.add(1, calendarTile)
@@ -71,6 +73,7 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val hidden by settingsRepo.hiddenTileIds.collectAsStateWithLifecycle(initialValue = emptySet())
     val location by settingsRepo.location.collectAsStateWithLifecycle(initialValue = null)
+    val sportMode by settingsRepo.sportMode.collectAsStateWithLifecycle(initialValue = SportMode.SEGEL)
     var latText by remember(location) { mutableStateOf(location?.lat?.toString() ?: "") }
     var lonText by remember(location) { mutableStateOf(location?.lon?.toString() ?: "") }
     var locationError by remember { mutableStateOf(false) }
@@ -218,6 +221,27 @@ fun SettingsScreen(
                             scope.launch { settingsRepo.setTileVisible(tile.id, visible) }
                         },
                     )
+                }
+            }
+
+            Text(
+                "Sportwetter-Inhalt",
+                color = TextSecondary,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            SportMode.entries.forEach { mode ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { scope.launch { settingsRepo.setSportMode(mode) } },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = mode == sportMode,
+                        onClick = { scope.launch { settingsRepo.setSportMode(mode) } },
+                    )
+                    Text(mode.label, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
                 }
             }
 

@@ -48,6 +48,11 @@ private val thirdPartyLicenses = listOf(
         license = "Beerware — https://ko-fi.com/florian500",
         note = "Embedded by URL only; the page itself also uses OSM contributors (ODbL), Leaflet (BSD-2-Clause), EOT20 tide model (DGFI/TUM)",
     ),
+    ThirdPartyLicense(
+        name = "Skiwetter page (florian500)",
+        license = "Beerware — https://ko-fi.com/florian500",
+        note = "Embedded by URL only; the page itself also uses OSM contributors (ODbL), Leaflet (BSD-2-Clause), Inter (OFL), Open-Meteo, GeoSphere Austria",
+    ),
 )
 
 @Composable
@@ -90,7 +95,7 @@ fun AboutScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("FamilyInfo $versionName", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-            Text("Anzeigetafel für die Familie: Wetter, Termine und Segelwetter auf einen Blick.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+            Text("Anzeigetafel für die Familie: Wetter, Termine und Sportwetter auf einen Blick.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
             Text("Lizenz", color = TextSecondary, style = MaterialTheme.typography.titleMedium)
             Text("Beerware (MIT-ähnlich): Wenn dir diese App gefällt, spendiere mir einen Kaffee: https://ko-fi.com/florian500", color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
             Text("Drittanbieter", color = TextSecondary, style = MaterialTheme.typography.titleMedium)

@@ -6,7 +6,7 @@ Instructions for AI coding agents working in this repository.
 
 FamilyInfoDisplay is a shared family info display for a single Android tablet
 (Lenovo Tab TB311FU, 1920×1200 landscape). It shows weather, calendar
-appointments, and sailing weather (Segelwetter) as tiles on a home screen.
+appointments, and sports weather (Sportwetter: Segelwetter or Skiwetter) as tiles on a home screen.
 
 - Single module Gradle project (`:app`), Kotlin, Jetpack Compose (Material 3)
 - Single activity (`MainActivity`), no navigation library — screen switching via
@@ -84,7 +84,7 @@ app/src/main/java/de/florian500/familyinfo/
     ├── HomeScreen.kt, SettingsScreen.kt, AboutScreen.kt
     ├── tiles/
     │   ├── Tile.kt             # FamilyTile interface + TileRegistry (central tile list)
-    │   ├── WeatherTile.kt, CalendarTile.kt, SegelwetterTile.kt
+    │   ├── WeatherTile.kt, CalendarTile.kt, SportwetterTile.kt
     └── theme/                  # Color.kt, Theme.kt, Type.kt (Inter fonts)
 ```
 
