@@ -25,7 +25,8 @@ appointments, and sailing weather (Segelwetter) as tiles on a home screen.
 - **Landscape only** (`SCREEN_ORIENTATION_SENSOR_LANDSCAPE`); never add portrait support.
 - **minSdk/targetSdk 36**, Java 17, compileSdk 37.
 - **No new permissions** without explicit request. Current set: INTERNET,
-  READ_CALENDAR, ACCESS_FINE_LOCATION.
+  READ_CALENDAR, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION (coarse is required
+  alongside fine by Play policy; it is granted as part of the fine-location group).
 - Read-only calendar display; no calendar editing, no accounts/login, no
   multi-device support, no runtime plugin system.
 - Third-party resources/licenses must be documented in `THIRD_PARTY_LICENSES.md`

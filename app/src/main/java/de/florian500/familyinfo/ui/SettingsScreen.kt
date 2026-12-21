@@ -95,6 +95,14 @@ fun SettingsScreen(
     }
 
     fun locate(fromIndex: Int = 0) {
+        // getCurrentLocation/getLastKnownLocation throw SecurityException without the
+        // permission; bail out instead of relying on the generic catch below.
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            locateError = true
+            return
+        }
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val providers = listOf(
             LocationManager.FUSED_PROVIDER,

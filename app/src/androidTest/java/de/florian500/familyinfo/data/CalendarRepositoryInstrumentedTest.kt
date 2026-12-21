@@ -81,7 +81,7 @@ class CalendarRepositoryInstrumentedTest {
         return out
     }
 
-    private fun insertEvent(title: String, startMillis: Long) {
+    private fun insertEvent(title: String, startMillis: Long, rrule: String? = null) {
         val values = ContentValues().apply {
             put(CalendarContract.Events.TITLE, title)
             put(CalendarContract.Events.DTSTART, startMillis)
@@ -90,6 +90,7 @@ class CalendarRepositoryInstrumentedTest {
             // a millisecond Long, so we set DTEND explicitly and omit DURATION.
             put(CalendarContract.Events.DTEND, startMillis + 3_600_000L)
             put(CalendarContract.Events.EVENT_TIMEZONE, "Europe/Berlin")
+            rrule?.let { put(CalendarContract.Events.RRULE, it) }
         }
         var lastFailure: String? = null
         for (calId in allCalendarIds()) {
@@ -126,10 +127,34 @@ class CalendarRepositoryInstrumentedTest {
     }
 
     @Test
-    fun sees_today_tomorrow_and_refreshes_on_delete() = runBlocking {
+    fun sees_recurring_occurrences_of_an_event_that_started_in_the_past(): Unit = runBlocking {
         val repo = CalendarRepository(ctx)
         val now = ZonedDateTime.now()
-        val today = now.toLocalDate().atTime(9, 0).atZone(now.zone).toInstant().toEpochMilli()
+        // DTSTART two weeks ago: the Events row's DTEND is that first occurrence, so a
+        // window query on Events would miss today's repetition entirely.
+        val firstStart = now.plusHours(2).minusDays(14).toInstant().toEpochMilli()
+        insertEvent("${marker}_daily", firstStart, "FREQ=DAILY;COUNT=30")
+
+        assertTrue(
+            "daily recurring event must show today's occurrence",
+            waitUntil(repo) { it.getValue(EventDay.TODAY).any { e -> e.title == "${marker}_daily" } },
+        )
+        val map = repo.events().first()
+        assertTrue(map.getValue(EventDay.TOMORROW).any { it.title == "${marker}_daily" })
+        assertTrue(
+            "occurrence must carry today's date",
+            map.getValue(EventDay.TODAY).filter { it.title == "${marker}_daily" }
+                .all { java.time.Instant.ofEpochMilli(it.startMillis).atZone(now.zone).toLocalDate() == now.toLocalDate() },
+        )
+    }
+
+    @Test
+    fun sees_today_tomorrow_and_refreshes_on_delete(): Unit = runBlocking {
+        val repo = CalendarRepository(ctx)
+        val now = ZonedDateTime.now()
+        // Two hours ahead: ended events are hidden from "today", so a morning fixture
+        // would fail when the test runs in the evening.
+        val today = now.plusHours(2).toInstant().toEpochMilli()
         val tomorrow = now.toLocalDate().plusDays(1).atTime(9, 0).atZone(now.zone).toInstant().toEpochMilli()
         val nextWeek = now.toLocalDate().plusDays(7).atTime(9, 0).atZone(now.zone).toInstant().toEpochMilli()
 

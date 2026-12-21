@@ -100,18 +100,23 @@ class CalendarRepository(private val context: Context) {
             EventDay.TOMORROW to mutableListOf<CalendarEvent>(),
             EventDay.DAY_AFTER_TOMORROW to mutableListOf<CalendarEvent>(),
         )
-        context.contentResolver.query(
-            CalendarContract.Events.CONTENT_URI,
-            arrayOf(CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND, CalendarContract.Events.ALL_DAY, CalendarContract.Events.EVENT_LOCATION),
-            // Overlap test, not DTSTART-in-window: multi-day events that started before the
-            // window (yesterday or earlier) still span today/tomorrow and must be included.
-            "${CalendarContract.Events.DTSTART} < $second AND ${CalendarContract.Events.DTEND} >= $first",
-            null,
-            "${CalendarContract.Events.DTSTART} ASC",
+        // Instances, not Events: the Events table holds only the first occurrence of a
+        // recurring event (RRULE), so its DTEND is that occurrence's end and later
+        // repetitions never match the window. Instances materializes every occurrence.
+        // shortcut: range padded by 30 days each side — the provider returns only instances
+        // inside the range, so multi-day events crossing the window need the padding.
+        // expandToDays clips the result back to the display window.
+        CalendarContract.Instances.query(
+            context.contentResolver,
+            // BEGIN/END are the instance's own occurrence times; Events.DTSTART/DTEND on
+            // this cursor would return the event's first occurrence.
+            arrayOf(CalendarContract.Events.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Events.ALL_DAY, CalendarContract.Events.EVENT_LOCATION),
+            first - 30 * 24 * 60 * 60_000L,
+            second + 30 * 24 * 60 * 60_000L,
         )?.use { c ->
             val titleIdx = c.getColumnIndexOrThrow(CalendarContract.Events.TITLE)
-            val startIdx = c.getColumnIndexOrThrow(CalendarContract.Events.DTSTART)
-            val endIdx = c.getColumnIndexOrThrow(CalendarContract.Events.DTEND)
+            val startIdx = c.getColumnIndexOrThrow(CalendarContract.Instances.BEGIN)
+            val endIdx = c.getColumnIndexOrThrow(CalendarContract.Instances.END)
             val allDayIdx = c.getColumnIndexOrThrow(CalendarContract.Events.ALL_DAY)
             val locationIdx = c.getColumnIndexOrThrow(CalendarContract.Events.EVENT_LOCATION)
             while (c.moveToNext()) {
