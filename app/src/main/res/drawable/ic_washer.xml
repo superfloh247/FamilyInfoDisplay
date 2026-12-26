@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Washing machine icon from ioBroker.homeconnect (admin/icons/washer.svg, MIT). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:pathData="M15,6 h34 a5,5 0 0,1 5,5 v42 a5,5 0 0,1 -5,5 h-34 a5,5 0 0,1 -5,-5 v-42 a5,5 0 0,1 5,-5 z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4" />
+    <path
+        android:pathData="M10,20 h44"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4" />
+    <path
+        android:pathData="M42.5,13 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M20,39 a12,12 0 1,0 24,0 a12,12 0 1,0 -24,0"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4" />
+    <path
+        android:pathData="M27.5,39 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4" />
+</vector>

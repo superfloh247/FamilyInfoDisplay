@@ -1,5 +1,8 @@
 package de.florian500.familyinfo.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.florian500.familyinfo.ui.tiles.FamilyTile
+import de.florian500.familyinfo.ui.tiles.TileRegistry
 import de.florian500.familyinfo.ui.tiles.visibleTiles
 import de.florian500.familyinfo.ui.theme.AppBackground
 import de.florian500.familyinfo.ui.theme.TextSecondary
@@ -29,7 +34,7 @@ import de.florian500.familyinfo.ui.theme.TextSecondary
 /**
  * Fixed two-column layout (spec §7.1).
  * col 1: weather (hugs its contents) + calendar (fills rest, content scrollable)
- * col 2: sportwetter full column height
+ * col 2: appliance tiles (only while running) above the sportwetter, which fills the rest
  * Hidden tiles collapse; remaining tiles in their column expand (weights renormalize).
  * `calendarTile` is injected (needs Context + permission callback, T4S4 wiring note).
  * Future tiles beyond the initial three are appended in a row below col 1 (spec §7.1).
@@ -77,9 +82,27 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: (
                 }
             }
         }
-        sportwetter?.let { tile ->
-            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                tile.render()
+        val appliances = TileRegistry.appliances
+        val applianceStatuses = appliances.map { it.controller.status.collectAsStateWithLifecycle(null).value }
+        if (sportwetter != null || applianceStatuses.any { it?.running == true }) {
+            Column(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                appliances.forEachIndexed { i, tile ->
+                    AnimatedVisibility(
+                        visible = applianceStatuses[i]?.running == true,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth()) { tile.render() }
+                    }
+                }
+                sportwetter?.let { tile ->
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        tile.render()
+                    }
+                }
             }
         }
         }

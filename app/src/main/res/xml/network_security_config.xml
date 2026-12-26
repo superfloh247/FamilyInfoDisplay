@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ioBroker's restful adapter serves plain HTTP on the LAN; Android forbids cleartext
+     by default, so it is permitted only for that host. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">maxi.fritz.box</domain>
+    </domain-config>
+</network-security-config>

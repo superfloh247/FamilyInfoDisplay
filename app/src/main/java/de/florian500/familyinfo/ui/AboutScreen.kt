@@ -44,6 +44,11 @@ private val thirdPartyLicenses = listOf(
         note = "Settings gear icon (`material-icons-core`)",
     ),
     ThirdPartyLicense(
+        name = "ioBroker.homeconnect",
+        license = "MIT — https://github.com/iobroker-community-adapters/ioBroker.homeconnect",
+        note = "Washing machine and dishwasher icons (admin/icons/*.svg), bundled as vector drawables",
+    ),
+    ThirdPartyLicense(
         name = "Segelwetter page (florian500)",
         license = "Beerware — https://ko-fi.com/florian500",
         note = "Embedded by URL only; the page itself also uses OSM contributors (ODbL), Leaflet (BSD-2-Clause), EOT20 tide model (DGFI/TUM)",

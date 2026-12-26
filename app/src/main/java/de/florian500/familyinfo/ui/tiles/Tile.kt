@@ -25,6 +25,8 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sign
 import kotlin.math.sin
+import de.florian500.familyinfo.R
+import de.florian500.familyinfo.data.HomeConnectClient
 import de.florian500.familyinfo.data.OpenMeteoClient
 import de.florian500.familyinfo.data.SportMode
 import de.florian500.familyinfo.ui.theme.PanelBackground
@@ -51,6 +53,31 @@ object TileRegistry {
     val all: List<FamilyTile> = listOf(
         weatherTile,
         SportwetterTile(sportMode),
+    )
+
+    /**
+     * Home Connect appliances above the Sportwetter tile. They appear only while the device runs,
+     * so they are not toggleable in settings and stay out of [all].
+     */
+    val appliances: List<ApplianceTile> = listOf(
+        ApplianceTile(
+            id = "washer",
+            title = "Waschmaschine",
+            iconRes = R.drawable.ic_washer,
+            controller = ApplianceController(
+                HomeConnectClient.production(),
+                "homeconnect.0.BOSCH-WAV28G43-68A40E96C704",
+            ),
+        ),
+        ApplianceTile(
+            id = "dishwasher",
+            title = "Geschirrspüler",
+            iconRes = R.drawable.ic_dishwasher,
+            controller = ApplianceController(
+                HomeConnectClient.production(),
+                "homeconnect.0.014050538281000300",
+            ),
+        ),
     )
 }
 

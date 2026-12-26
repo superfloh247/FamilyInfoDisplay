@@ -78,6 +78,7 @@ app/src/main/java/de/florian500/familyinfo/
 │   ├── SettingsRepository.kt   # DataStore Preferences (hidden tiles, location)
 │   ├── CalendarRepository.kt   # Calendar ContentProvider + observer
 │   ├── OpenMeteoClient.kt      # weather API (HttpURLConnection + kotlinx.serialization)
+│   ├── HomeConnectClient.kt    # ioBroker restful API (washer/dishwasher states, getBulk)
 │   ├── IpGeoLocator.kt         # IP-based location fallback
 │   └── *Models.kt              # @Serializable DTOs and domain models
 └── ui/
@@ -85,6 +86,7 @@ app/src/main/java/de/florian500/familyinfo/
     ├── tiles/
     │   ├── Tile.kt             # FamilyTile interface + TileRegistry (central tile list)
     │   ├── WeatherTile.kt, CalendarTile.kt, SportwetterTile.kt
+    │   ├── ApplianceTile.kt    # washer/dishwasher tile + polling controller (TileRegistry.appliances)
     └── theme/                  # Color.kt, Theme.kt, Type.kt (Inter fonts)
 ```
 

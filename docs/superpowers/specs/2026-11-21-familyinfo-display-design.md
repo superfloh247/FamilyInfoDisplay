@@ -43,7 +43,7 @@ A shared family info display on one tablet: weather, today's/tomorrow's appointm
 ### 7.1 Tile framework
 - Layout (fixed, 2 columns, width ratio 1.618 : 1 — golden section, column 1 wider):
   - Column 1: weather tile on top (~1/3 of column height), calendar tile below (scrollable, fills the rest)
-  - Column 2: Sportwetter WebView, full column height
+  - Column 2: appliance tiles (only while a device is running, §7.8) above the Sportwetter WebView, which fills the rest
 - Each topic = a tile entry (id, title, content builder, default-visible) in a central list
 - Visibility stored per tile id; a hidden tile's slot collapses and its column's remaining tiles expand
 - New topics beyond the 3 are appended to the grid (layout for 4+ tiles chosen at that time)
@@ -93,7 +93,24 @@ A shared family info display on one tablet: weather, today's/tomorrow's appointm
   - Open-Meteo weather API — Creative Commons Attribution 4.0 for data products (https://open-meteo.com/#disclaimer), free for non-commercial use
   - Segelwetter page (florian500) — Beerware license (kaffee: https://ko-fi.com/florian500); the page also states: OpenStreetMap contributors (ODbL), Leaflet (BSD-2-Clause), Open-Meteo terms, EOT20 tide model (DGFI/TUM). We only embed the page by URL, so these apply to the page itself
   - Skiwetter page (florian500) — Beerware license (kaffee: https://ko-fi.com/florian500, stated on the page); the page also states: OpenStreetMap contributors (ODbL), Leaflet (BSD-2-Clause), Inter (OFL), Open-Meteo terms, GeoSphere Austria. We only embed the page by URL, so these apply to the page itself
+  - ioBroker.homeconnect washer/dishwasher icons — MIT license (https://github.com/iobroker-community-adapters/ioBroker.homeconnect), converted to vector drawables
 - Licenses kept in a single source of truth: `THIRD_PARTY_LICENSES.md` in the repo; the about screen shows the short list and links, full license texts not bundled in-app (out of scope — one line per resource is enough for this app)
+
+### 7.8 Appliance tiles (Waschmaschine / Geschirrspüler)
+- Source: ioBroker `homeconnect` adapter via the `restful` adapter on the LAN (`http://maxi:8087`,
+  reached as `maxi.fritz.box` — Android's resolver ignores DNS search domains)
+- One tile per device, in column 2 above the Sportwetter, as wide as the Sportwetter and only as tall as its content
+- **Visible only while the device is running** (`OperationState` = Run, DelayedStart or Pause);
+  fades in when the device starts and fades out when it stops (`AnimatedVisibility` + `fadeIn`/`fadeOut`)
+- Content: device icon (left, ioBroker's washer/dishwasher SVG as vector drawable), progress bar (middle),
+  and on the right an alternating readout that crossfades every 5 s (`Crossfade`):
+  remaining runtime with a phase icon (`🫧 Waschen`, `🚿 Spülen`, `🌀 Schleudern`, `☀️ Trocknen`)
+  ↔ program end time as a clock time with a `⏭` icon
+- Remaining runtime is shown as whole minutes: `noch 25 min`, or `noch 1:20 h` from one hour on
+- Phase is derived from `ProgramProgress` — these devices expose no `ProcessPhase`/`ProgramPhase` datapoint
+- Refresh: every minute; a failed fetch hides the tile rather than showing stale data
+- Device ids live in `TileRegistry.appliances`; they are not part of `TileRegistry.all`, so they are
+  not offered as settings toggles (visibility is driven by the device, not by the user)
 
 ## 8. Data
 - Tile visibility, weather location, settings: DataStore (local)

@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
             permissionGranted = permissionGranted,
             onRequestPermission = { requestCalendarPermission.launch(Manifest.permission.READ_CALENDAR) },
         )
+        TileRegistry.appliances.forEach { it.controller.start(lifecycleScope) }
 
         setContent {
             FamilyInfoTheme {

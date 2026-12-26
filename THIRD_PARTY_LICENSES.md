@@ -17,6 +17,12 @@ The about screen shows this list in short form.
 - License: Apache License 2.0 — https://www.apache.org/licenses/LICENSE-2.0
 - Where: `material-icons-core` dependency, settings gear icon on the home screen
 
+## ioBroker.homeconnect (appliance icons)
+- Copyright: iobroker-community-adapters contributors
+- License: MIT — https://github.com/iobroker-community-adapters/ioBroker.homeconnect
+- Where: `admin/icons/washer.svg` and `admin/icons/dishwasher.svg`, converted to vector drawables
+  in `app/src/main/res/drawable/ic_washer.xml` / `ic_dishwasher.xml`
+
 ## Sportwetter pages (florian500)
 
 The Sportwetter tile embeds one of two pages by URL, selected in settings.
