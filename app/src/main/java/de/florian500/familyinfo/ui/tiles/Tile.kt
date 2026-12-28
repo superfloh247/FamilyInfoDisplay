@@ -27,6 +27,7 @@ import kotlin.math.sign
 import kotlin.math.sin
 import de.florian500.familyinfo.R
 import de.florian500.familyinfo.data.HomeConnectClient
+import de.florian500.familyinfo.data.HomeMaticClient
 import de.florian500.familyinfo.data.OpenMeteoClient
 import de.florian500.familyinfo.data.SportMode
 import de.florian500.familyinfo.ui.theme.PanelBackground
@@ -50,10 +51,17 @@ object TileRegistry {
     val weatherTile = WeatherTile(weatherController)
     /** Current sports-weather choice; synced from settings by MainActivity. */
     val sportMode = MutableStateFlow(SportMode.SEGEL)
+    val homeMaticController = HomeMaticController(HomeMaticClient.production())
     val all: List<FamilyTile> = listOf(
         weatherTile,
         SportwetterTile(sportMode),
     )
+
+    /**
+     * HomeMatic fault tile above the weather tile. It appears only while faults are active,
+     * so it is not toggleable in settings and stays out of [all].
+     */
+    val homeMaticTile = HomeMaticTile(homeMaticController)
 
     /**
      * Home Connect appliances above the Sportwetter tile. They appear only while the device runs,

@@ -33,7 +33,8 @@ import de.florian500.familyinfo.ui.theme.TextSecondary
 
 /**
  * Fixed two-column layout (spec §7.1).
- * col 1: weather (hugs its contents) + calendar (fills rest, content scrollable)
+ * col 1: HomeMatic-Meldungen tile (only while HomeMatic faults are active) above weather (hugs its contents)
+ *        + calendar (fills rest, content scrollable)
  * col 2: appliance tiles (only while running) above the sportwetter, which fills the rest
  * Hidden tiles collapse; remaining tiles in their column expand (weights renormalize).
  * `calendarTile` is injected (needs Context + permission callback, T4S4 wiring note).
@@ -46,6 +47,7 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: (
     val sportwetter = visible.firstOrNull { it.id == "sportwetter" }
     val showCalendar = "calendar" !in hidden && calendarTile != null
     val extra = visible.filter { it.id !in setOf("weather", "calendar", "sportwetter") }
+    val homeMaticErrors = TileRegistry.homeMaticController.errors.collectAsStateWithLifecycle(emptyList()).value
 
     Column(
         modifier = Modifier
@@ -66,6 +68,13 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: (
                 .fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            AnimatedVisibility(
+                visible = homeMaticErrors.isNotEmpty(),
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) { TileRegistry.homeMaticTile.render() }
+            }
             if (weather != null && showCalendar) {
                 Box(modifier = Modifier.fillMaxWidth()) { weather.render() }
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) { calendarTile?.render() }

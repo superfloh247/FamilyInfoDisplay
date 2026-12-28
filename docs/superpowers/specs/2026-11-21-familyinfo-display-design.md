@@ -42,7 +42,8 @@ A shared family info display on one tablet: weather, today's/tomorrow's appointm
 
 ### 7.1 Tile framework
 - Layout (fixed, 2 columns, width ratio 1.618 : 1 — golden section, column 1 wider):
-  - Column 1: weather tile on top (~1/3 of column height), calendar tile below (scrollable, fills the rest)
+  - Column 1: HomeMatic-Meldungen tile on top (only while HomeMatic faults are active, §7.9), weather tile below
+    (~1/3 of column height), calendar tile below (scrollable, fills the rest)
   - Column 2: appliance tiles (only while a device is running, §7.8) above the Sportwetter WebView, which fills the rest
 - Each topic = a tile entry (id, title, content builder, default-visible) in a central list
 - Visibility stored per tile id; a hidden tile's slot collapses and its column's remaining tiles expand
@@ -111,6 +112,26 @@ A shared family info display on one tablet: weather, today's/tomorrow's appointm
 - Refresh: every minute; a failed fetch hides the tile rather than showing stale data
 - Device ids live in `TileRegistry.appliances`; they are not part of `TileRegistry.all`, so they are
   not offered as settings toggles (visibility is driven by the device, not by the user)
+
+### 7.9 HomeMatic-Meldungen tile (HomeMatic-Störungen)
+- Source: ioBroker `hm-rpc` adapter via the `restful` adapter on the LAN (`http://maxi:8087`)
+- One `GET /search?pattern=hm-rpc.*` lists all state ids; the tile keeps only the error suffixes
+  `UNREACH`, `LOWBAT`/`LOW_BAT`, `FAULT_REPORTING`, `BATTERY_STATE`, `OPERATING_VOLTAGE` and reads them
+  with one `GET /getBulk/<ids>/`. Device names come from `GET /objects?pattern=hm-rpc.*`
+  (`common.name`, type and serial stripped), fetched once and cached.
+- Shown: `nicht erreichbar` (`UNREACH`), `Batterie schwach` (`LOWBAT`/`LOW_BAT`),
+  `Batterie leer` (battery/operating voltage ≤ 2.0 V), and thermostat faults from the
+  `FAULT_REPORTING` enum (`Ventil dicht`, `Justierbereich zu groß/klein`, `Kommunikationsfehler`,
+  `Ventil-Position fehlerhaft`) — in German, one line per device and error, up to 4 lines plus `+ n weitere`
+- `STICKY_UNREACH` is deliberately ignored: it stays `true` after a device becomes reachable again
+- Empty state: no errors means the tile is **hidden** — it fades in when the first fault appears and
+  fades out when the last one is gone (`AnimatedVisibility` + `fadeIn`/`fadeOut`), like the appliance tiles;
+  errors use `Warn` (battery, valve) and `Alert` (unreachable, empty battery)
+- Homematic IP devices (`hm-rpc.1`) have no device name in ioBroker, so they fall back to the serial
+- Refresh: every 10 minutes; a failed fetch keeps the last known errors instead of hiding the tile
+- Placed in column 1 above the weather tile, as wide as it and only as tall as its content.
+  Not part of `TileRegistry.all` (id `fehler` lives in `TileRegistry.homeMaticTile`), so it is not
+  offered as a settings toggle — visibility is driven by the faults, not by the user
 
 ## 8. Data
 - Tile visibility, weather location, settings: DataStore (local)

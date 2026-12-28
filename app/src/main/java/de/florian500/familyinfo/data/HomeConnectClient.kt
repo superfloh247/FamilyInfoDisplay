@@ -1,24 +1,8 @@
 package de.florian500.familyinfo.data
 
-import android.util.Log
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import java.net.HttpURLConnection
-import java.net.URL
 
-private const val TAG = "HomeConnect"
 private val json = Json { ignoreUnknownKeys = true }
-
-@Serializable
-private class BulkEntry(val id: String = "", @SerialName("val") val value: JsonElement = JsonPrimitive(""))
-
-private fun JsonElement.text(): String = (this as? JsonPrimitive)?.contentOrNull ?: ""
 
 /** Reads appliance states from the ioBroker RESTful adapter (`getBulk/<ids>/`). */
 class HomeConnectClient(
@@ -45,24 +29,6 @@ class HomeConnectClient(
     }
 
     companion object {
-        // FQDN, not "maxi": Android's resolver ignores DNS search domains, so the
-        // single-label LAN name only resolves for ping, not for HttpURLConnection.
-        fun production(): HomeConnectClient = HomeConnectClient("http://maxi.fritz.box:8087") { url ->
-            withContext(Dispatchers.IO) {
-                val conn = URL(url).openConnection() as HttpURLConnection
-                conn.connectTimeout = 10_000
-                conn.readTimeout = 10_000
-                try {
-                    val code = conn.responseCode
-                    require(code == HttpURLConnection.HTTP_OK) { "HTTP $code" }
-                    conn.inputStream.bufferedReader().readText()
-                } catch (e: Exception) {
-                    Log.e(TAG, "status fetch failed: $url (${e.message})", e)
-                    throw e
-                } finally {
-                    conn.disconnect()
-                }
-            }
-        }
+        fun production(): HomeConnectClient = HomeConnectClient("http://maxi.fritz.box:8087") { url -> httpGet(url) }
     }
 }
