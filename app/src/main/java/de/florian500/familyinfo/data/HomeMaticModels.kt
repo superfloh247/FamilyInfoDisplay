@@ -6,7 +6,12 @@ import kotlinx.serialization.json.JsonElement
 enum class HomeMaticErrorKind { Unreachable, BatteryWeak, BatteryEmpty, ThermostatFault }
 
 /** One active error on one HomeMatic device (already resolved to a display name). */
-data class HomeMaticError(val device: String, val kind: HomeMaticErrorKind, val detail: String? = null) {
+data class HomeMaticError(
+    val device: String,
+    val kind: HomeMaticErrorKind,
+    val detail: String? = null,
+    val type: String? = null,
+) {
     fun label(): String = when (kind) {
         HomeMaticErrorKind.Unreachable -> "nicht erreichbar"
         HomeMaticErrorKind.BatteryWeak -> "Batterie schwach"
@@ -14,6 +19,9 @@ data class HomeMaticError(val device: String, val kind: HomeMaticErrorKind, val 
         HomeMaticErrorKind.ThermostatFault -> detail ?: "Ventilfehler"
     }
 }
+
+/** Display name and device type of a HomeMatic device, parsed from the ioBroker object name. */
+internal data class HmDevice(val name: String, val type: String?)
 
 /** Battery voltage at or below this counts as empty (LOWBAT already trips around 2.1 V). */
 internal const val BATTERY_EMPTY_VOLTS = 2.0
@@ -48,6 +56,26 @@ internal fun deviceName(rawName: String): String {
     return kept.joinToString(" ")
 }
 
+/**
+ * German device type from the type token inside the ioBroker object name ("Bad HM-CC-RT-DN:0.UNREACH"
+ * → "Thermostat"); null when the name carries no token or the type is unknown.
+ * shortcut: only classic HomeMatic names carry a type token — Homematic IP objects have none, so those
+ * devices stay without a type; upgrade if ioBroker ever exposes one.
+ */
+internal fun deviceType(rawName: String): String? {
+    val token = rawName.substringBefore(':').trim().split(" ").lastOrNull { typeToken.matches(it) }
+        ?.uppercase() ?: return null
+    return when {
+        token.contains("CC-RT") || token.contains("TC-IT") || token.contains("WTH") || token.contains("STH") -> "Thermostat"
+        token.contains("SCO") || token.contains("SWD") || token.contains("SCI") -> "Fenstersensor"
+        token.contains("SMO") || token.contains("SC-2") || token.contains("SEC-SC") -> "Rauchmelder"
+        token.contains("PB-") || token.contains("WRC") || token.contains("RCV") -> "Wandtaster"
+        token.contains("LC-SW") || token.contains("BDT") -> "Schalter"
+        token.contains("WDS") || token.contains("TH-I") || token.contains("TH-O") -> "Thermometer"
+        else -> null
+    }
+}
+
 /** Device id ("hm-rpc.0.OEQ0705048") of a state id like "hm-rpc.0.OEQ0705048.0.LOWBAT". */
 internal fun deviceIdOf(stateId: String): String = stateId.split(".").take(3).joinToString(".")
 
@@ -55,19 +83,22 @@ internal fun deviceIdOf(stateId: String): String = stateId.split(".").take(3).jo
  * Active errors from ioBroker state values, deduped per device (LOWBAT exists on several
  * channels of one device) and sorted by kind, then device name.
  */
-internal fun homeMaticErrors(states: Map<String, JsonElement>, names: Map<String, String>): List<HomeMaticError> {
+internal fun homeMaticErrors(states: Map<String, JsonElement>, devices: Map<String, HmDevice>): List<HomeMaticError> {
     val errors = mutableListOf<HomeMaticError>()
     for ((id, value) in states) {
-        val device = names[deviceIdOf(id)] ?: deviceIdOf(id).substringAfterLast('.')
+        val deviceId = deviceIdOf(id)
+        val device = devices[deviceId]
+        val name = device?.name ?: deviceId.substringAfterLast('.')
+        val type = device?.type
         when (id.substringAfterLast('.')) {
-            "UNREACH" -> if (value.flag()) errors += HomeMaticError(device, HomeMaticErrorKind.Unreachable)
-            "LOWBAT", "LOW_BAT" -> if (value.flag()) errors += HomeMaticError(device, HomeMaticErrorKind.BatteryWeak)
+            "UNREACH" -> if (value.flag()) errors += HomeMaticError(name, HomeMaticErrorKind.Unreachable, type = type)
+            "LOWBAT", "LOW_BAT" -> if (value.flag()) errors += HomeMaticError(name, HomeMaticErrorKind.BatteryWeak, type = type)
             "FAULT_REPORTING" -> value.numberValue()?.let {
-                if (it != 0.0) errors += HomeMaticError(device, HomeMaticErrorKind.ThermostatFault, faultLabel(it.toInt()))
+                if (it != 0.0) errors += HomeMaticError(name, HomeMaticErrorKind.ThermostatFault, faultLabel(it.toInt()), type)
             }
             // 0 V means "no battery datapoint" (mains-powered device), so only a real reading counts.
             "BATTERY_STATE", "OPERATING_VOLTAGE" -> value.numberValue()?.let {
-                if (it in 0.5..BATTERY_EMPTY_VOLTS) errors += HomeMaticError(device, HomeMaticErrorKind.BatteryEmpty)
+                if (it in 0.5..BATTERY_EMPTY_VOLTS) errors += HomeMaticError(name, HomeMaticErrorKind.BatteryEmpty, type = type)
             }
         }
     }

@@ -46,9 +46,9 @@ class HomeMaticClientTest {
 
         assertEquals(
             listOf(
-                HomeMaticError("Bad", HomeMaticErrorKind.Unreachable),
-                HomeMaticError("Yannes", HomeMaticErrorKind.BatteryWeak),
-                HomeMaticError("Bad", HomeMaticErrorKind.ThermostatFault, "Ventil-Position fehlerhaft"),
+                HomeMaticError("Bad", HomeMaticErrorKind.Unreachable, type = "Thermostat"),
+                HomeMaticError("Yannes", HomeMaticErrorKind.BatteryWeak, type = "Fenstersensor"),
+                HomeMaticError("Bad", HomeMaticErrorKind.ThermostatFault, "Ventil-Position fehlerhaft", "Thermostat"),
             ),
             client.errors(),
         )
@@ -78,9 +78,9 @@ class HomeMaticModelsTest {
     private fun states(vararg pairs: Pair<String, String>) =
         pairs.associate { (id, v) -> id to JsonPrimitive(v) }
 
-    private val names = mapOf(
-        "hm-rpc.0.OEQ0705048" to "Yannes",
-        "hm-rpc.0.OEQ0657317" to "Bad",
+    private val devices = mapOf(
+        "hm-rpc.0.OEQ0705048" to HmDevice("Yannes", "Fenstersensor"),
+        "hm-rpc.0.OEQ0657317" to HmDevice("Bad", "Thermostat"),
     )
 
     @Test
@@ -94,7 +94,7 @@ class HomeMaticModelsTest {
                     "hm-rpc.0.OEQ0657317.4.FAULT_REPORTING" to "0",
                     "hm-rpc.1.0001D3C99C2E7D.0.OPERATING_VOLTAGE" to "0",
                 ),
-                names,
+                devices,
             ),
         )
     }
@@ -102,13 +102,13 @@ class HomeMaticModelsTest {
     @Test
     fun lowbat_on_two_channels_is_one_error() {
         assertEquals(
-            listOf(HomeMaticError("Yannes", HomeMaticErrorKind.BatteryWeak)),
+            listOf(HomeMaticError("Yannes", HomeMaticErrorKind.BatteryWeak, type = "Fenstersensor")),
             homeMaticErrors(
                 states(
                     "hm-rpc.0.OEQ0705048.0.LOWBAT" to "true",
                     "hm-rpc.0.OEQ0705048.1.LOWBAT" to "true",
                 ),
-                names,
+                devices,
             ),
         )
     }
@@ -129,11 +129,11 @@ class HomeMaticModelsTest {
                 "hm-rpc.0.OEQ0655513.4.BATTERY_STATE" to "2.0",
                 "hm-rpc.0.OEQ0656570.4.BATTERY_STATE" to "2.1",
             ),
-            names,
+            devices,
         )
         assertEquals(
             listOf(
-                HomeMaticError("Bad", HomeMaticErrorKind.BatteryEmpty),
+                HomeMaticError("Bad", HomeMaticErrorKind.BatteryEmpty, type = "Thermostat"),
                 HomeMaticError("OEQ0655513", HomeMaticErrorKind.BatteryEmpty),
             ),
             errors,
@@ -154,6 +154,20 @@ class HomeMaticModelsTest {
         assertEquals("Wohnzimmer", deviceName("Wohnzimmer HM-Sec-SCo OEQ0432132:0.LOWBAT"))
         assertEquals("", deviceName("LOW_BAT"))
         assertEquals("", deviceName("000A5A4991BEEE:0.LOW_BAT_ALARM"))
+    }
+
+    @Test
+    fun device_type_comes_from_the_type_token() {
+        assertEquals("Thermostat", deviceType("Bad HM-CC-RT-DN:0.UNREACH"))
+        assertEquals("Thermostat", deviceType("Wohnzimmer HM-TC-IT-WM-W-EU PEQ1457933:0.LOWBAT"))
+        assertEquals("Wandtaster", deviceType("BidCoS-RF HM-RCV-50:0.UNREACH"))
+        assertEquals("Fenstersensor", deviceType("Yannes HM-Sec-SCo:0.LOWBAT"))
+        assertEquals("Fenstersensor", deviceType("Gästezimmer HM-Sec-Sco:0.UNREACH"))
+        assertEquals("Rauchmelder", deviceType("Küche HM-Sec-SC-2:0.UNREACH"))
+        assertEquals("Schalter", deviceType("Wohnzimmerlicht 1 HM-LC-Sw1-FM:0.UNREACH"))
+        assertEquals("Wandtaster", deviceType("Wohnzimmer HM-PB-6-WM55:0.UNREACH"))
+        assertEquals(null, deviceType("LOW_BAT"))
+        assertEquals(null, deviceType("Wohnzimmerlicht 1"))
     }
 
     @Test

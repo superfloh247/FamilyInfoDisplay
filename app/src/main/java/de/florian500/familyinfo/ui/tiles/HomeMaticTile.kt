@@ -60,8 +60,9 @@ class HomeMaticTile(private val controller: HomeMaticController) : FamilyTile {
                 modifier = Modifier.padding(top = 8.dp),
             ) {
                 errors.take(MAX_LINES).forEach { error ->
+                    val device = if (error.type != null) "${error.device} (${error.type})" else error.device
                     Text(
-                        text = "${error.device}: ${error.label()}",
+                        text = "$device: ${error.label()}",
                         color = colorFor(error.kind),
                         style = MaterialTheme.typography.bodyMedium,
                     )

@@ -11,7 +11,7 @@ class HomeMaticClient(
     private val baseUrl: String,
     private val fetchText: suspend (url: String) -> String,
 ) {
-    private var names: Map<String, String> = emptyMap()
+    private var devices: Map<String, HmDevice> = emptyMap()
 
     suspend fun errors(): List<HomeMaticError> {
         val ids = json.decodeFromString<List<String>>(fetchText("$baseUrl/search?pattern=hm-rpc.*"))
@@ -19,19 +19,20 @@ class HomeMaticClient(
         if (errorIds.isEmpty()) return emptyList()
         val body = fetchText("$baseUrl/getBulk/${errorIds.joinToString(",")}/")
         val states = json.decodeFromString<List<BulkEntry>>(body).associate { it.id to it.value }
-        if (names.isEmpty()) names = fetchNames()
-        return homeMaticErrors(states, names)
+        if (devices.isEmpty()) devices = fetchDevices()
+        return homeMaticErrors(states, devices)
     }
 
-    /** Device display names from the state objects; fetched once and cached (names rarely change). */
-    private suspend fun fetchNames(): Map<String, String> {
+    /** Device names and types from the state objects; fetched once and cached (names rarely change). */
+    private suspend fun fetchDevices(): Map<String, HmDevice> {
         val objects = json.decodeFromString<Map<String, JsonObject>>(fetchText("$baseUrl/objects?pattern=hm-rpc.*"))
-        val names = mutableMapOf<String, String>()
+        val devices = mutableMapOf<String, HmDevice>()
         for ((id, obj) in objects) {
-            val name = deviceName(obj["common"]?.jsonObject?.get("name")?.text() ?: "")
-            if (name.isNotEmpty()) names.putIfAbsent(deviceIdOf(id), name)
+            val rawName = obj["common"]?.jsonObject?.get("name")?.text() ?: ""
+            val name = deviceName(rawName)
+            if (name.isNotEmpty()) devices.putIfAbsent(deviceIdOf(id), HmDevice(name, deviceType(rawName)))
         }
-        return names
+        return devices
     }
 
     companion object {

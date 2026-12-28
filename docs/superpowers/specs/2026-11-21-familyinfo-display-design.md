@@ -123,6 +123,8 @@ A shared family info display on one tablet: weather, today's/tomorrow's appointm
   `Batterie leer` (battery/operating voltage ≤ 2.0 V), and thermostat faults from the
   `FAULT_REPORTING` enum (`Ventil dicht`, `Justierbereich zu groß/klein`, `Kommunikationsfehler`,
   `Ventil-Position fehlerhaft`) — in German, one line per device and error, up to 4 lines plus `+ n weitere`
+- Each line names the device type when ioBroker's object name carries one, e.g. `Bad (Thermostat): nicht
+  erreichbar`; Homematic IP objects have no device name or type, so those lines show only the serial
 - `STICKY_UNREACH` is deliberately ignored: it stays `true` after a device becomes reachable again
 - Empty state: no errors means the tile is **hidden** — it fades in when the first fault appears and
   fades out when the last one is gone (`AnimatedVisibility` + `fadeIn`/`fadeOut`), like the appliance tiles;
