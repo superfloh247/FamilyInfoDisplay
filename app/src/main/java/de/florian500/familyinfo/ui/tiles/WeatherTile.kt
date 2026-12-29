@@ -16,8 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -224,13 +223,32 @@ private fun weatherEmoji(code: Int): String = when (code) {
     else -> "❓"
 }
 
-/** Hero temperature bands: kalt blau, gemäßigt grün/gelb, angenehm warm orange, heiß rot. */
-internal fun tempColor(t: Double): Color = when {
-    t < 5 -> TempCold
-    t < 14 -> Ok
-    t < 22 -> TempMild
-    t < 30 -> Warn
-    else -> Alert
+/** Temperature color stops (band centers of the old discrete bands), linearly interpolated between them. */
+private val TEMP_STOPS = listOf(
+    0.0 to TempCold,
+    9.5 to Ok,
+    18.0 to TempMild,
+    26.0 to Warn,
+    34.0 to Alert,
+)
+
+internal fun tempColor(t: Double): Color {
+    if (t <= TEMP_STOPS.first().first) return TEMP_STOPS.first().second
+    if (t >= TEMP_STOPS.last().first) return TEMP_STOPS.last().second
+    for (i in 0 until TEMP_STOPS.size - 1) {
+        val (t0, c0) = TEMP_STOPS[i]
+        val (t1, c1) = TEMP_STOPS[i + 1]
+        if (t <= t1) {
+            val f = ((t - t0) / (t1 - t0)).toFloat()
+            return Color(
+                c0.red + (c1.red - c0.red) * f,
+                c0.green + (c1.green - c0.green) * f,
+                c0.blue + (c1.blue - c0.blue) * f,
+                c0.alpha + (c1.alpha - c0.alpha) * f,
+            )
+        }
+    }
+    return TEMP_STOPS.last().second
 }
 
 @Composable
@@ -239,7 +257,6 @@ private fun WeatherContent(snapshot: WeatherSnapshot, mode: WeatherMode) {
     // Icon comes from the hours shown in the chart below: the hour with the most precipitation
     // (all zero -> the first hour, i.e. the current sky condition).
     val icon = weatherEmoji(snapshot.nextHours.maxByOrNull { it.precip }?.code ?: 0)
-    val temp = if (mode == WeatherMode.TODAY) snapshot.currentTemp else day.tMax
     val heroStyle = MaterialTheme.typography.displayLarge.copy(fontSize = 90.sp)
     Column(
         modifier = Modifier.fillMaxWidth().padding(8.dp),
@@ -251,21 +268,24 @@ private fun WeatherContent(snapshot: WeatherSnapshot, mode: WeatherMode) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(icon, style = heroStyle)
-            Text(
-                text = if (mode == WeatherMode.TODAY) {
-                    "${snapshot.currentTemp.toInt()} °C"
-                } else {
-                    "${day.tMin.toInt()} °C / ${day.tMax.toInt()} °C"
-                },
-                color = tempColor(temp),
-                style = heroStyle,
-            )
+            if (mode == WeatherMode.TODAY) {
+                Text(
+                    text = "${snapshot.currentTemp.toInt()} °C",
+                    color = tempColor(snapshot.currentTemp),
+                    style = heroStyle,
+                )
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${day.tMin.toInt()} °C", color = tempColor(day.tMin), style = heroStyle)
+                    Text(" / ", color = TextPrimary, style = heroStyle)
+                    Text("${day.tMax.toInt()} °C", color = tempColor(day.tMax), style = heroStyle)
+                }
+            }
         }
         ForecastChart(snapshot.nextHours, Modifier.fillMaxWidth().height(220.dp))
     }
 }
 
-private val CurveColor = Color(0xFF4A7DB8)
 private val BarColor = Color(0xFF3B6FD4)
 
 /** Forecast chart: hour labels, weather emoji, temperature curve, rain bars (graph2.png style). */
@@ -346,26 +366,44 @@ private fun ForecastChart(hours: List<HourForecast>, modifier: Modifier = Modifi
             }
         }
 
-        val path = Path()
-        for (i in hours.indices) {
+        // Temperature at a curve height (inverse of tempY); used to color the curve continuously.
+        fun tempAtY(y: Float): Double = if (tMax == tMin) tMin
+        else tMin + (1f - (y - curveTop - pad) / (curveBand - 2 * pad)) * (tMax - tMin)
+
+        // Subdivide each hour segment so the color follows the interpolated temperature along the curve.
+        val subdivisions = 8
+        val strokeWidth = 4.5.dp.toPx()
+        for (i in 1 until hours.size) {
             val x = colX(i)
             val y = tempY(temps[i])
-            if (i == 0) {
-                path.moveTo(x, y)
-            } else {
-                val x0 = colX(i - 1); val y0 = tempY(temps[i - 1])
-                val xPrev = if (i >= 2) colX(i - 2) else x0
-                val yPrev = if (i >= 2) tempY(temps[i - 2]) else y0
-                val xNext = if (i < hours.size - 1) colX(i + 1) else x
-                val yNext = if (i < hours.size - 1) tempY(temps[i + 1]) else y
-                val c1x = x0 + (x - xPrev) / 6f
-                val c1y = y0 + (y - yPrev) / 6f
-                val c2x = x - (xNext - x0) / 6f
-                val c2y = y - (yNext - y0) / 6f
-                path.cubicTo(c1x, c1y, c2x, c2y, x, y)
+            val x0 = colX(i - 1); val y0 = tempY(temps[i - 1])
+            val xPrev = if (i >= 2) colX(i - 2) else x0
+            val yPrev = if (i >= 2) tempY(temps[i - 2]) else y0
+            val xNext = if (i < hours.size - 1) colX(i + 1) else x
+            val yNext = if (i < hours.size - 1) tempY(temps[i + 1]) else y
+            val c1x = x0 + (x - xPrev) / 6f
+            val c1y = y0 + (y - yPrev) / 6f
+            val c2x = x - (xNext - x0) / 6f
+            val c2y = y - (yNext - y0) / 6f
+            fun point(t: Float): Offset {
+                val u = 1f - t
+                return Offset(
+                    u * u * u * x0 + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * x,
+                    u * u * u * y0 + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * y,
+                )
+            }
+            var prev = point(0f)
+            for (s in 1..subdivisions) {
+                val next = point(s.toFloat() / subdivisions)
+                drawLine(
+                    tempColor(tempAtY((prev.y + next.y) / 2f)),
+                    prev, next,
+                    strokeWidth = strokeWidth,
+                    cap = StrokeCap.Round,
+                )
+                prev = next
             }
         }
-        drawPath(path, CurveColor, style = Stroke(width = 3.dp.toPx()))
 
         // Rain bars, scaled to the window's max precipitation; nothing when all zero.
         val maxPrecip = hours.maxOf { it.precip }

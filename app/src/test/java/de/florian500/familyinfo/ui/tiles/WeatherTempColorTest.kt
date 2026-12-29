@@ -9,15 +9,27 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WeatherTempColorTest {
-    @Test fun bands_cold_mild_warm_hot() {
+    @Test fun stops_and_clamping() {
         assertEquals(TempCold, tempColor(-10.0))
-        assertEquals(TempCold, tempColor(4.9))
-        assertEquals(Ok, tempColor(5.0))
-        assertEquals(Ok, tempColor(13.9))
-        assertEquals(TempMild, tempColor(14.0))
-        assertEquals(TempMild, tempColor(21.9))
-        assertEquals(Warn, tempColor(22.0))
-        assertEquals(Warn, tempColor(29.9))
-        assertEquals(Alert, tempColor(30.0))
+        assertEquals(TempCold, tempColor(0.0))
+        assertEquals(Ok, tempColor(9.5))
+        assertEquals(TempMild, tempColor(18.0))
+        assertEquals(Warn, tempColor(26.0))
+        assertEquals(Alert, tempColor(34.0))
+        assertEquals(Alert, tempColor(45.0))
     }
+
+    @Test fun interpolated_between_stops() {
+        assertEquals(mix(TempCold, Ok, 0.5f), tempColor(4.75))
+        assertEquals(mix(TempMild, Warn, 0.5f), tempColor(22.0))
+        assertEquals(mix(Warn, Alert, 0.25f), tempColor(28.0))
+    }
+
+    private fun mix(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color, f: Float) =
+        androidx.compose.ui.graphics.Color(
+            a.red + (b.red - a.red) * f,
+            a.green + (b.green - a.green) * f,
+            a.blue + (b.blue - a.blue) * f,
+            a.alpha + (b.alpha - a.alpha) * f,
+        )
 }
