@@ -26,6 +26,7 @@ import kotlin.math.pow
 import kotlin.math.sign
 import kotlin.math.sin
 import de.florian500.familyinfo.R
+import de.florian500.familyinfo.data.BambuClient
 import de.florian500.familyinfo.data.HomeConnectClient
 import de.florian500.familyinfo.data.HomeMaticClient
 import de.florian500.familyinfo.data.OpenMeteoClient
@@ -85,6 +86,20 @@ object TileRegistry {
                 HomeConnectClient.production(),
                 "homeconnect.0.014050538281000300",
             ),
+        ),
+    )
+
+    /**
+     * 3D printer above the Sportwetter tile. It appears only while printing,
+     * so it is not toggleable in settings and stays out of [all].
+     */
+    val printerTile = PrinterTile(
+        id = "printer",
+        title = "3D-Drucker",
+        iconRes = R.drawable.ic_printer,
+        controller = PrinterController(
+            BambuClient.production(),
+            "bambulab.0.01S00C341100322",
         ),
     )
 }

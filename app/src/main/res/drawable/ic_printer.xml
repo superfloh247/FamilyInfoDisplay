@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 3D printer icon: frame, nozzle and printed layers. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:pathData="M14,8 h36 a2,2 0 0,1 2,2 v40 a2,2 0 0,1 -2,2 h-36 a2,2 0 0,1 -2,-2 v-40 a2,2 0 0,1 2,-2 z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4" />
+    <path
+        android:pathData="M14,14 h36"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4" />
+    <path
+        android:pathData="M28,14 v8 l-4,6 h12 l-4,-6 v-8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4" />
+    <path
+        android:pathData="M22,40 h20"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4" />
+    <path
+        android:pathData="M22,46 h20"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4" />
+    <path
+        android:pathData="M22,52 h20"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4" />
+</vector>

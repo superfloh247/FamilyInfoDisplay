@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
             onRequestPermission = { requestCalendarPermission.launch(Manifest.permission.READ_CALENDAR) },
         )
         TileRegistry.appliances.forEach { it.controller.start(lifecycleScope) }
+        TileRegistry.printerTile.controller.start(lifecycleScope)
         TileRegistry.homeMaticController.start(lifecycleScope)
 
         setContent {

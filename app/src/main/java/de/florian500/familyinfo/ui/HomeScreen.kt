@@ -93,11 +93,19 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: (
         }
         val appliances = TileRegistry.appliances
         val applianceStatuses = appliances.map { it.controller.status.collectAsStateWithLifecycle(null).value }
-        if (sportwetter != null || applianceStatuses.any { it?.running == true }) {
+        val printerStatus = TileRegistry.printerTile.controller.status.collectAsStateWithLifecycle(null).value
+        if (sportwetter != null || applianceStatuses.any { it?.running == true } || printerStatus?.running == true) {
             Column(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                AnimatedVisibility(
+                    visible = printerStatus?.running == true,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) { TileRegistry.printerTile.render() }
+                }
                 appliances.forEachIndexed { i, tile ->
                     AnimatedVisibility(
                         visible = applianceStatuses[i]?.running == true,
