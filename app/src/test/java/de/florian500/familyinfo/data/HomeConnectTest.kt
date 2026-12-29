@@ -88,4 +88,9 @@ class AppliancePhaseTest {
     fun end_time_is_a_clock_time() {
         assertEquals("18:45", endTimeText(600, LocalDateTime.of(2026, 12, 25, 18, 35)))
     }
+
+    @Test
+    fun end_time_shows_day_offset_for_multi_day_runs() {
+        assertEquals("17:01 (+2)", endTimeText(47 * 3600, LocalDateTime.of(2026, 12, 29, 18, 1)))
+    }
 }
