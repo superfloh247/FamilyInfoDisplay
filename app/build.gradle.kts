@@ -26,6 +26,12 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        // android.util.Log is not available on the JVM; unit tests only need it to be a no-op.
+        unitTests {
+            isReturnDefaultValues = true
+        }
+    }
 }
 
 dependencies {
