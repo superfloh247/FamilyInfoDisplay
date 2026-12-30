@@ -39,6 +39,11 @@ private val thirdPartyLicenses = listOf(
         note = "Weather API; free for non-commercial use",
     ),
     ThirdPartyLicense(
+        name = "ipwho.is",
+        license = "Free API terms — https://ipwho.is/",
+        note = "IP geolocation; coarse location from the device's public IP when no device fix exists",
+    ),
+    ThirdPartyLicense(
         name = "Material Icons (AndroidX)",
         license = "Apache License 2.0 — https://www.apache.org/licenses/LICENSE-2.0",
         note = "Settings gear icon (`material-icons-core`)",

@@ -27,7 +27,7 @@ class BambuClientTest {
         val client = BambuClient("http://maxi:8087") { url -> requested = url; bulk("RUNNING", 42, "47:41") }
         val status = client.status(device)
         assertEquals("http://maxi:8087/getBulk/${ids.joinToString(",")}/", requested)
-        assertEquals(PrinterStatus(running = true, progress = 42, remainingSeconds = 47 * 3600 + 41 * 60), status)
+        assertEquals(DeviceStatus(running = true, progress = 42, remainingSeconds = 47 * 3600 + 41 * 60, phaseIcon = null), status)
     }
 
     @Test
@@ -47,7 +47,7 @@ class BambuClientTest {
     @Test
     fun missing_values_degrade_to_zero() = runTest {
         val client = BambuClient("http://maxi:8087") { bulk("RUNNING", null, null) }
-        assertEquals(PrinterStatus(running = true, progress = 0, remainingSeconds = 0), client.status(device))
+        assertEquals(DeviceStatus(running = true, progress = 0, remainingSeconds = 0, phaseIcon = null), client.status(device))
     }
 
     @Test

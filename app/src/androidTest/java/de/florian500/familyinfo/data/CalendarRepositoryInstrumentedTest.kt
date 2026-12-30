@@ -7,6 +7,9 @@ import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -28,6 +31,11 @@ import java.time.ZonedDateTime
  *   adb -s <device> shell pm grant de.florian500.familyinfo android.permission.READ_CALENDAR
  *   adb -s <device> shell pm grant de.florian500.familyinfo android.permission.WRITE_CALENDAR
  * (androidx.test:core 1.7.0 in this project does not expose PermissionUtils.grantRuntimePermission.)
+ *
+ * Losing permission (Review Focus #5) cannot be exercised here — nothing in this dependency set can
+ * revoke a permission from inside the test process — so it is checked on the tablet instead:
+ *   adb -s <device> shell pm revoke de.florian500.familyinfo android.permission.READ_CALENDAR
+ * and the tile must show "Kalenderzugriff erlauben" while the events already shown stay on screen.
  */
 @RunWith(AndroidJUnit4::class)
 class CalendarRepositoryInstrumentedTest {
@@ -119,16 +127,16 @@ class CalendarRepositoryInstrumentedTest {
     private suspend fun waitUntil(repo: CalendarRepository, timeoutMs: Long = 10_000, condition: (Map<EventDay, List<CalendarEvent>>) -> Boolean): Boolean {
         var waited = 0L
         while (waited < timeoutMs) {
-            if (condition(repo.events().first())) return true
+            if (condition(repo.events.first())) return true
             delay(200)
             waited += 200
         }
-        return condition(repo.events().first())
+        return condition(repo.events.first())
     }
 
     @Test
     fun sees_recurring_occurrences_of_an_event_that_started_in_the_past(): Unit = runBlocking {
-        val repo = CalendarRepository(ctx)
+        val repo = CalendarRepository(ctx, CoroutineScope(SupervisorJob() + Dispatchers.IO))
         val now = ZonedDateTime.now()
         // DTSTART two weeks ago: the Events row's DTEND is that first occurrence, so a
         // window query on Events would miss today's repetition entirely.
@@ -139,7 +147,7 @@ class CalendarRepositoryInstrumentedTest {
             "daily recurring event must show today's occurrence",
             waitUntil(repo) { it.getValue(EventDay.TODAY).any { e -> e.title == "${marker}_daily" } },
         )
-        val map = repo.events().first()
+        val map = repo.events.first()
         assertTrue(map.getValue(EventDay.TOMORROW).any { it.title == "${marker}_daily" })
         assertTrue(
             "occurrence must carry today's date",
@@ -150,7 +158,7 @@ class CalendarRepositoryInstrumentedTest {
 
     @Test
     fun sees_today_tomorrow_and_refreshes_on_delete(): Unit = runBlocking {
-        val repo = CalendarRepository(ctx)
+        val repo = CalendarRepository(ctx, CoroutineScope(SupervisorJob() + Dispatchers.IO))
         val now = ZonedDateTime.now()
         // Two hours ahead: ended events are hidden from "today", so a morning fixture
         // would fail when the test runs in the evening.
@@ -163,7 +171,7 @@ class CalendarRepositoryInstrumentedTest {
         insertEvent("${marker}_nextweek", nextWeek)
 
         assertTrue(waitUntil(repo) { it.getValue(EventDay.TODAY).any { e -> e.title == "${marker}_today" } })
-        val map = repo.events().first()
+        val map = repo.events.first()
         assertTrue(map.getValue(EventDay.TODAY).any { it.title == "${marker}_today" })
         assertTrue(map.getValue(EventDay.TOMORROW).any { it.title == "${marker}_tomorrow" })
         assertTrue(map.values.flatten().none { it.title == "${marker}_nextweek" })

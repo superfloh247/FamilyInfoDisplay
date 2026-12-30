@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -14,7 +13,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +27,6 @@ import de.florian500.familyinfo.ui.theme.Accent
 import de.florian500.familyinfo.ui.theme.AppBackground
 import de.florian500.familyinfo.ui.theme.TextPrimary
 import de.florian500.familyinfo.ui.theme.TextSecondary
-import kotlinx.coroutines.flow.StateFlow
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -38,17 +36,15 @@ import java.util.Locale
 
 class CalendarTile(
     private val repo: CalendarRepository,
-    private val permissionGranted: StateFlow<Boolean>,
     private val onRequestPermission: () -> Unit,
 ) : FamilyTile {
     override val id: String = "calendar"
     override val title: String = "Termine"
-    override val defaultVisible: Boolean = true
 
     @Composable
     override fun render() {
-        val hasPermission by permissionGranted.collectAsState()
-        val events by repo.events().collectAsState()
+        val hasPermission by repo.permission.collectAsStateWithLifecycle()
+        val events by repo.events.collectAsStateWithLifecycle()
         Panel(modifier = Modifier.fillMaxSize(), title = title) {
             if (!hasPermission) {
                 NoPermission(onRequestPermission)

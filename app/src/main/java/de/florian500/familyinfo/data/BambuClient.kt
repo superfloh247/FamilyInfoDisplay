@@ -1,16 +1,5 @@
 package de.florian500.familyinfo.data
 
-import kotlinx.serialization.json.Json
-
-private val json = Json { ignoreUnknownKeys = true }
-
-/** Live status of the Bambu 3D printer. */
-data class PrinterStatus(
-    val running: Boolean,
-    val progress: Int,
-    val remainingSeconds: Int,
-)
-
 /** Gcode states that mean a print is in progress (paused prints still count). */
 private val PRINTING_STATES = setOf("RUNNING", "PAUSE")
 
@@ -38,16 +27,16 @@ class BambuClient(
     private val baseUrl: String,
     private val fetchText: suspend (url: String) -> String,
 ) {
-    suspend fun status(deviceId: String): PrinterStatus {
+    suspend fun status(deviceId: String): DeviceStatus {
         val state = "$deviceId.gcode_state"
         val progress = "$deviceId.mc_percent"
         val remaining = "$deviceId.mc_remaining_time"
         val body = fetchText("$baseUrl/getBulk/${listOf(state, progress, remaining).joinToString(",")}/")
-        val entries = json.decodeFromString<List<BulkEntry>>(body)
+        val entries = lenientJson.decodeFromString<List<BulkEntry>>(body)
 
         fun value(id: String): String = entries.firstOrNull { it.id == id }?.value?.text() ?: ""
 
-        return PrinterStatus(
+        return DeviceStatus(
             running = isPrinting(value(state)),
             progress = value(progress).toIntOrNull()?.coerceIn(0, 100) ?: 0,
             remainingSeconds = parseRemainingTime(value(remaining)),
@@ -55,6 +44,6 @@ class BambuClient(
     }
 
     companion object {
-        fun production(): BambuClient = BambuClient("http://maxi.fritz.box:8087") { url -> httpGet(url) }
+        fun production(): BambuClient = BambuClient(IOBROKER_URL) { url -> httpGet(url) }
     }
 }

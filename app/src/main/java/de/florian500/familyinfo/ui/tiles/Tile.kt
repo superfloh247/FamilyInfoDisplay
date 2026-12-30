@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -25,104 +24,16 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sign
 import kotlin.math.sin
-import de.florian500.familyinfo.R
-import de.florian500.familyinfo.data.BambuClient
-import de.florian500.familyinfo.data.HomeConnectClient
-import de.florian500.familyinfo.data.HomeMaticClient
-import de.florian500.familyinfo.data.OpenMeteoClient
-import de.florian500.familyinfo.data.SportMode
 import de.florian500.familyinfo.ui.theme.PanelBackground
 import de.florian500.familyinfo.ui.theme.PanelBorder
 import de.florian500.familyinfo.ui.theme.TextPrimary
-import de.florian500.familyinfo.ui.theme.TextSecondary
-import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Contract for a home-screen tile (spec §7.1). */
 interface FamilyTile {
     val id: String
     val title: String
-    val defaultVisible: Boolean
     @Composable
     fun render()
-}
-
-/** Static registry of the tiles, in spec order (spec §7.1). */
-object TileRegistry {
-    val weatherController = WeatherController(OpenMeteoClient.production())
-    val weatherTile = WeatherTile(weatherController)
-    /** Current sports-weather choice; synced from settings by MainActivity. */
-    val sportMode = MutableStateFlow(SportMode.SEGEL)
-    val homeMaticController = HomeMaticController(HomeMaticClient.production())
-    val all: List<FamilyTile> = listOf(
-        weatherTile,
-        SportwetterTile(sportMode),
-    )
-
-    /**
-     * HomeMatic fault tile above the weather tile. It appears only while faults are active,
-     * so it is not toggleable in settings and stays out of [all].
-     */
-    val homeMaticTile = HomeMaticTile(homeMaticController)
-
-    /**
-     * Home Connect appliances above the Sportwetter tile. They appear only while the device runs,
-     * so they are not toggleable in settings and stay out of [all].
-     */
-    val appliances: List<ApplianceTile> = listOf(
-        ApplianceTile(
-            id = "washer",
-            title = "Waschmaschine",
-            iconRes = R.drawable.ic_washer,
-            controller = ApplianceController(
-                HomeConnectClient.production(),
-                "homeconnect.0.BOSCH-WAV28G43-68A40E96C704",
-            ),
-        ),
-        ApplianceTile(
-            id = "dishwasher",
-            title = "Geschirrspüler",
-            iconRes = R.drawable.ic_dishwasher,
-            controller = ApplianceController(
-                HomeConnectClient.production(),
-                "homeconnect.0.014050538281000300",
-            ),
-        ),
-    )
-
-    /**
-     * 3D printer above the Sportwetter tile. It appears only while printing,
-     * so it is not toggleable in settings and stays out of [all].
-     */
-    val printerTile = PrinterTile(
-        id = "printer",
-        title = "3D-Drucker",
-        iconRes = R.drawable.ic_printer,
-        controller = PrinterController(
-            BambuClient.production(),
-            "bambulab.0.01S00C341100322",
-        ),
-    )
-}
-
-/** Filter [TileRegistry.all] by hidden ids, preserving registry order. */
-fun visibleTiles(hidden: Set<String>): List<FamilyTile> = TileRegistry.all.filter { it.id !in hidden }
-
-/** Simple placeholder tile: panel with title + "In Arbeit…" (spec §7.1). */
-class PlaceholderTile(
-    override val id: String,
-    override val title: String,
-    override val defaultVisible: Boolean = true,
-) : FamilyTile {
-    @Composable
-    override fun render() {
-        Panel(modifier = Modifier.fillMaxSize(), title = title) {
-            Text(
-                text = "In Arbeit…",
-                color = TextSecondary,
-                modifier = Modifier.padding(16.dp),
-            )
-        }
-    }
 }
 
 /**

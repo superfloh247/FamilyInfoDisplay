@@ -1,9 +1,6 @@
 package de.florian500.familyinfo.ui.tiles
 
-import android.util.Log
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -30,55 +27,28 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import de.florian500.familyinfo.R
-import de.florian500.familyinfo.data.ApplianceStatus
-import de.florian500.familyinfo.data.HomeConnectClient
+import de.florian500.familyinfo.data.DeviceStatus
+import de.florian500.familyinfo.data.Poller
 import de.florian500.familyinfo.data.endTimeText
 import de.florian500.familyinfo.data.remainingText
 import de.florian500.familyinfo.ui.theme.Accent
 import de.florian500.familyinfo.ui.theme.PanelBorder
 import de.florian500.familyinfo.ui.theme.TextPrimary
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 
-/** Fetches one appliance's status every minute. A failed fetch hides the tile (device looks off). */
-class ApplianceController(private val client: HomeConnectClient, private val deviceId: String) {
-    private val _status = MutableStateFlow<ApplianceStatus?>(null)
-    val status: StateFlow<ApplianceStatus?> = _status
-    private var job: Job? = null
-
-    fun start(scope: CoroutineScope) {
-        job?.cancel()
-        job = scope.launch {
-            while (true) {
-                _status.value = try {
-                    client.status(deviceId)
-                } catch (e: Exception) {
-                    Log.e("Appliance", "status failed for $deviceId", e)
-                    null
-                }
-                delay(60_000)
-            }
-        }
-    }
-}
-
-/** Appliance tile: device icon, progress bar, and remaining time ↔ end time (alternating every 5 s). */
-class ApplianceTile(
+/**
+ * Device tile: icon, progress bar, and remaining time ↔ end time (alternating every 5 s).
+ * Driven by a [Poller] whose error policy hides the tile (a device that cannot be read looks off).
+ */
+class ProgressTile(
     override val id: String,
     override val title: String,
     private val iconRes: Int,
-    val controller: ApplianceController,
+    val poller: Poller<DeviceStatus?>,
 ) : FamilyTile {
-    override val defaultVisible: Boolean = true
-
     @Composable
     override fun render() {
-        val status = controller.status.collectAsStateWithLifecycle(null).value
+        val status = poller.value.collectAsStateWithLifecycle(null).value
         var showRemaining by remember { mutableStateOf(true) }
         LaunchedEffect(Unit) {
             while (true) {
@@ -114,7 +84,8 @@ class ApplianceTile(
                 ) { show ->
                     val seconds = status?.remainingSeconds ?: 0
                     Text(
-                        text = if (show) "${status?.phase?.icon ?: ""} ${remainingText(seconds)}" else "⏭ ${endTimeText(seconds)}",
+                        text = if (show) listOfNotNull(status?.phaseIcon, remainingText(seconds)).joinToString(" ")
+                        else "⏭ ${endTimeText(seconds)}",
                         color = TextPrimary,
                         style = MaterialTheme.typography.headlineSmall,
                         textAlign = TextAlign.Center,

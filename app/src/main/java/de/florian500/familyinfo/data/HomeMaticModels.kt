@@ -3,7 +3,17 @@ package de.florian500.familyinfo.data
 import kotlinx.serialization.json.JsonElement
 
 /** Error kinds shown on the HomeMatic-Meldungen tile, in display order. */
-enum class HomeMaticErrorKind { Unreachable, BatteryWeak, BatteryEmpty, ThermostatFault }
+enum class HomeMaticErrorKind {
+    Unreachable, BatteryWeak, BatteryEmpty, ThermostatFault;
+
+    /** German label; [detail] overrides the thermostat fallback. */
+    fun label(detail: String?): String = when (this) {
+        Unreachable -> "nicht erreichbar"
+        BatteryWeak -> "Batterie schwach"
+        BatteryEmpty -> "Batterie leer"
+        ThermostatFault -> detail ?: "Ventilfehler"
+    }
+}
 
 /** One active error on one HomeMatic device (already resolved to a display name). */
 data class HomeMaticError(
@@ -12,12 +22,7 @@ data class HomeMaticError(
     val detail: String? = null,
     val type: String? = null,
 ) {
-    fun label(): String = when (kind) {
-        HomeMaticErrorKind.Unreachable -> "nicht erreichbar"
-        HomeMaticErrorKind.BatteryWeak -> "Batterie schwach"
-        HomeMaticErrorKind.BatteryEmpty -> "Batterie leer"
-        HomeMaticErrorKind.ThermostatFault -> detail ?: "Ventilfehler"
-    }
+    fun label(): String = kind.label(detail)
 }
 
 /** Display name and device type of a HomeMatic device, parsed from the ioBroker object name. */
