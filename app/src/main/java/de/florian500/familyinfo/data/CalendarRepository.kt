@@ -5,10 +5,10 @@ import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.os.Handler
 import android.provider.CalendarContract
+import android.util.Log
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,15 +19,23 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-class CalendarRepository(private val context: Context) {
+/**
+ * Calendar reader bound to the caller's [scope] (the activity's lifecycleScope in production), so the
+ * periodic loop dies with the activity. Queries are permission-guarded and never throw: a failed or
+ * unpermitted query keeps the last events (stale data beats an empty tile).
+ */
+class CalendarRepository(private val context: Context, private val scope: CoroutineScope) {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _events = MutableStateFlow(
         mapOf(
             EventDay.TODAY to emptyList<CalendarEvent>(),
             EventDay.TOMORROW to emptyList<CalendarEvent>(),
         ),
     )
+    val events: StateFlow<Map<EventDay, List<CalendarEvent>>> = _events
+
+    private val _permission = MutableStateFlow(hasPermission())
+    val permission: StateFlow<Boolean> = _permission
 
     private val observer = object : ContentObserver(Handler(context.mainLooper)) {
         override fun onChange(selfChange: Boolean) {
@@ -35,58 +43,53 @@ class CalendarRepository(private val context: Context) {
         }
     }
 
-    init {
-        if (hasPermission()) registerObserver()
-        refresh()
-        startPeriodicRefresh()
-    }
+    private var observerRegistered = false
 
-    /** Re-queries every 15 min: picks up cloud-synced events and midnight day rollovers. No-op without permission. */
-    private fun startPeriodicRefresh() {
+    init {
+        refresh()
+        // Re-queries every 15 min: picks up cloud-synced events and midnight day rollovers.
         scope.launch {
             while (true) {
                 delay(15 * 60_000L)
-                val result = queryEvents()
-                if (result != null) _events.value = result
+                refresh()
             }
         }
     }
 
-    /**
-     * Register the content observer. Requires READ_CALENDAR (or WRITE_CALENDAR) —
-     * [ContentResolver.registerContentObserver] throws SecurityException on a calendar
-     * URI without it. Call again after the user grants permission (no-op if already
-     * registered). The [refresh] path stays safe without permission (queryEvents guards).
-     */
-    fun startObserving() {
-        if (!observerRegistered && hasPermission()) registerObserver()
-    }
-
-    private var observerRegistered = false
-
-    private fun registerObserver() {
-        context.contentResolver.registerContentObserver(
-            CalendarContract.Events.CONTENT_URI, true, observer,
-        )
-        observerRegistered = true
-    }
-
-    fun events(): StateFlow<Map<EventDay, List<CalendarEvent>>> = _events
-
-    fun hasPermission(): Boolean =
-        ContextCompat.checkSelfPermission(
-            context, android.Manifest.permission.READ_CALENDAR,
-        ) == PackageManager.PERMISSION_GRANTED
-
+    /** Update permission, register the observer once it is granted (only ever once), and re-query. */
     fun refresh() {
+        val granted = hasPermission()
+        _permission.value = granted
+        if (granted && !observerRegistered) {
+            // registerContentObserver throws SecurityException without READ_CALENDAR, hence the guard.
+            observerRegistered = true
+            context.contentResolver.registerContentObserver(
+                CalendarContract.Events.CONTENT_URI, true, observer,
+            )
+        }
         scope.launch {
             val result = withContext(Dispatchers.IO) { queryEvents() }
             if (result != null) _events.value = result
         }
     }
 
+    private fun hasPermission(): Boolean =
+        ContextCompat.checkSelfPermission(
+            context, android.Manifest.permission.READ_CALENDAR,
+        ) == PackageManager.PERMISSION_GRANTED
+
     private fun queryEvents(): Map<EventDay, List<CalendarEvent>>? {
         if (!hasPermission()) return null
+        return try {
+            queryWindow()
+        } catch (e: Exception) {
+            // A provider mid-sync can throw on a cursor; keep the last events instead of crashing.
+            Log.e("Calendar", "query failed", e)
+            null
+        }
+    }
+
+    private fun queryWindow(): Map<EventDay, List<CalendarEvent>> {
         val now = ZonedDateTime.now()
         val (first, second) = dayRangeMillis(now)
         val tomorrowStart = now.toLocalDate().plusDays(1)

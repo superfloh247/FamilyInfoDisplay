@@ -28,7 +28,6 @@ import de.florian500.familyinfo.ui.theme.Accent
 import de.florian500.familyinfo.ui.theme.AppBackground
 import de.florian500.familyinfo.ui.theme.TextPrimary
 import de.florian500.familyinfo.ui.theme.TextSecondary
-import kotlinx.coroutines.flow.StateFlow
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -38,7 +37,6 @@ import java.util.Locale
 
 class CalendarTile(
     private val repo: CalendarRepository,
-    private val permissionGranted: StateFlow<Boolean>,
     private val onRequestPermission: () -> Unit,
 ) : FamilyTile {
     override val id: String = "calendar"
@@ -46,8 +44,8 @@ class CalendarTile(
 
     @Composable
     override fun render() {
-        val hasPermission by permissionGranted.collectAsStateWithLifecycle()
-        val events by repo.events().collectAsStateWithLifecycle()
+        val hasPermission by repo.permission.collectAsStateWithLifecycle()
+        val events by repo.events.collectAsStateWithLifecycle()
         Panel(modifier = Modifier.fillMaxSize(), title = title) {
             if (!hasPermission) {
                 NoPermission(onRequestPermission)
