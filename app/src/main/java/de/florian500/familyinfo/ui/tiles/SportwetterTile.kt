@@ -1,7 +1,6 @@
 package de.florian500.familyinfo.ui.tiles
 
 import android.annotation.SuppressLint
-import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -41,8 +40,7 @@ class SportwetterTile(private val mode: Flow<SportMode>) : FamilyTile {
     @SuppressLint("SetJavaScriptEnabled")
     @Composable
     override fun render() {
-        val context = LocalContext.current
-        val webViewHolder = remember { arrayOfNulls<WebView>(1) }
+        var webView by remember { mutableStateOf<WebView?>(null) }
         var errorVisible by remember { mutableStateOf(false) }
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         val currentMode = mode.collectAsStateWithLifecycle(SportMode.SEGEL).value
@@ -50,8 +48,8 @@ class SportwetterTile(private val mode: Flow<SportMode>) : FamilyTile {
         DisposableEffect(lifecycle) {
             val observer = LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_PAUSE -> webViewHolder[0]?.onPause()
-                    Lifecycle.Event.ON_RESUME -> webViewHolder[0]?.onResume()
+                    Lifecycle.Event.ON_PAUSE -> webView?.onPause()
+                    Lifecycle.Event.ON_RESUME -> webView?.onResume()
                     else -> Unit
                 }
             }
@@ -61,10 +59,10 @@ class SportwetterTile(private val mode: Flow<SportMode>) : FamilyTile {
 
         // Reload on mode change (Segelwetter ↔ Skiwetter), then hourly at :05.
         LaunchedEffect(currentMode) {
-            webViewHolder[0]?.loadUrl(currentMode.url)
+            webView?.loadUrl(currentMode.url)
             while (true) {
                 delay(millisUntilSlot(ZonedDateTime.now(), intArrayOf(5)))
-                webViewHolder[0]?.loadUrl(currentMode.url)
+                webView?.loadUrl(currentMode.url)
             }
         }
 
@@ -72,7 +70,7 @@ class SportwetterTile(private val mode: Flow<SportMode>) : FamilyTile {
             Box(modifier = Modifier.fillMaxSize()) {
                 AndroidView(
                     factory = { ctx ->
-                        WebView(ctx).also { webViewHolder[0] = it }.apply {
+                        WebView(ctx).apply {
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             webViewClient = object : WebViewClient() {
@@ -87,8 +85,7 @@ class SportwetterTile(private val mode: Flow<SportMode>) : FamilyTile {
                                     if (request.isForMainFrame) errorVisible = true
                                 }
                             }
-                            webChromeClient = object : WebChromeClient() {}
-                        }
+                        }.also { webView = it }
                     },
                     modifier = Modifier.fillMaxSize(),
                 )

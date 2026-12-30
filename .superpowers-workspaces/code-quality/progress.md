@@ -38,3 +38,6 @@ Task 8: Ruling: plan's Step 4 revoke test used ctx.revokeSelfPermission / UiAuto
 Task 8: Ruling: CalendarTile takes repo.permission directly instead of a second permission param (plan's interface) — the repository owns the flow, so the param is redundant; MainActivity no longer wires it.
 Task 8: Ruling: no device attached (adb devices is empty), so Step 6's on-device revoke check is deferred to Task 10's deploy. Verification here: :app:compileDebugAndroidTestKotlin + testDebugUnitTest + assembleDebug.
 Task 8: complete (commits cc5ecb2..f1ae439, tests: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:compileDebugAndroidTestKotlin --offline -> 74 tests, 0 failures; BUILD SUCCESSFUL)
+Task 9: Ruling: plan's liveFix used suspendCancellableCoroutine, but this kotlinx-coroutines version requires onCancellation and resuming a timed-out continuation throws — used CompletableDeferred + withTimeoutOrNull(8_000L) instead (same semantics: timeout yields null, a late callback is a no-op).
+Task 9: Ruling: permission request now happens in the button after locate() finds nothing (instead of inside locate()), so the IP attempt still runs first; user-visible behavior is unchanged.
+Task 9: complete (commits f1ae439..6221d8b, tests: ./gradlew :app:testDebugUnitTest :app:assembleDebug --offline -> 78 tests, 0 failures; BUILD SUCCESSFUL)
