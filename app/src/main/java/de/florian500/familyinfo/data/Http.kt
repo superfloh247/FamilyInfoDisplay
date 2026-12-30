@@ -5,12 +5,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import java.net.HttpURLConnection
 import java.net.URL
+
+/** Lenient JSON for third-party payloads that add fields we don't model. */
+internal val lenientJson = Json { ignoreUnknownKeys = true }
+
+/** ioBroker RESTful adapter on the LAN (no auth). */
+internal const val IOBROKER_URL = "http://maxi.fritz.box:8087"
 
 /** One entry of the ioBroker RESTful `getBulk/<ids>/` response. */
 @Serializable
@@ -27,16 +34,16 @@ internal fun JsonElement.numberValue(): Double? = (this as? JsonPrimitive)?.cont
  * FQDN, not "maxi": Android's resolver ignores DNS search domains, so the single-label
  * LAN name only resolves for ping, not for HttpURLConnection.
  */
-internal suspend fun httpGet(url: String): String = withContext(Dispatchers.IO) {
+internal suspend fun httpGet(url: String, timeoutMs: Int = 10_000): String = withContext(Dispatchers.IO) {
     val conn = URL(url).openConnection() as HttpURLConnection
-    conn.connectTimeout = 10_000
-    conn.readTimeout = 10_000
+    conn.connectTimeout = timeoutMs
+    conn.readTimeout = timeoutMs
     try {
         val code = conn.responseCode
         require(code == HttpURLConnection.HTTP_OK) { "HTTP $code" }
         conn.inputStream.bufferedReader().readText()
     } catch (e: Exception) {
-        Log.e("IoBroker", "GET failed: $url (${e.message})", e)
+        Log.e("Http", "GET failed: $url (${e.message})", e)
         throw e
     } finally {
         conn.disconnect()

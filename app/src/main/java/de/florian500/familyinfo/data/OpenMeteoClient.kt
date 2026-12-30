@@ -1,15 +1,6 @@
 package de.florian500.familyinfo.data
 
-import android.util.Log
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import java.net.HttpURLConnection
-import java.net.URL
-
-private const val TAG = "OpenMeteo"
-private val json = Json { ignoreUnknownKeys = true }
 
 @Serializable
 private class CurrentResponse(
@@ -47,7 +38,7 @@ class OpenMeteoClient(private val fetchText: suspend (url: String) -> String) {
             "&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min," +
             "precipitation_probability_max&hourly=weather_code,temperature_2m,precipitation&forecast_days=3&timezone=auto"
         val body = fetchText(url)
-        val resp = json.decodeFromString<ForecastResponse>(body)
+        val resp = lenientJson.decodeFromString<ForecastResponse>(body)
 
         fun day(index: Int): DayForecast = DayForecast(
             tMin = resp.daily.temperature_2m_min.getOrNull(index) ?: 0.0,
@@ -94,26 +85,6 @@ class OpenMeteoClient(private val fetchText: suspend (url: String) -> String) {
     }
 
     companion object {
-        fun production(): OpenMeteoClient = OpenMeteoClient { url ->
-            withContext(Dispatchers.IO) {
-                val conn = URL(url).openConnection() as HttpURLConnection
-                conn.connectTimeout = 15_000
-                conn.readTimeout = 15_000
-                Log.d(TAG, "GET " + url.take(120))
-                try {
-                    val code = conn.responseCode
-                    Log.d(TAG, "responseCode=$code")
-                    require(code == HttpURLConnection.HTTP_OK) { "HTTP $code" }
-                    val body = conn.inputStream.bufferedReader().readText()
-                    Log.d(TAG, "body=" + body.take(160))
-                    body
-                } catch (e: Exception) {
-                    Log.e(TAG, "forecast fetch failed", e)
-                    throw e
-                } finally {
-                    conn.disconnect()
-                }
-            }
-        }
+        fun production(): OpenMeteoClient = OpenMeteoClient { url -> httpGet(url, 15_000) }
     }
 }

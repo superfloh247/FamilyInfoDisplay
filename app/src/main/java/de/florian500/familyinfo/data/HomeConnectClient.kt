@@ -1,9 +1,5 @@
 package de.florian500.familyinfo.data
 
-import kotlinx.serialization.json.Json
-
-private val json = Json { ignoreUnknownKeys = true }
-
 /** Reads appliance states from the ioBroker RESTful adapter (`getBulk/<ids>/`). */
 class HomeConnectClient(
     private val baseUrl: String,
@@ -15,7 +11,7 @@ class HomeConnectClient(
         val progress = "$deviceId.programs.active.options.BSH_Common_Option_ProgramProgress"
         val remaining = "$deviceId.programs.active.options.BSH_Common_Option_RemainingProgramTime"
         val body = fetchText("$baseUrl/getBulk/${listOf(state, type, progress, remaining).joinToString(",")}/")
-        val entries = json.decodeFromString<List<BulkEntry>>(body)
+        val entries = lenientJson.decodeFromString<List<BulkEntry>>(body)
 
         fun value(id: String): String = entries.firstOrNull { it.id == id }?.value?.text() ?: ""
 
@@ -29,6 +25,6 @@ class HomeConnectClient(
     }
 
     companion object {
-        fun production(): HomeConnectClient = HomeConnectClient("http://maxi.fritz.box:8087") { url -> httpGet(url) }
+        fun production(): HomeConnectClient = HomeConnectClient(IOBROKER_URL) { url -> httpGet(url) }
     }
 }
