@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.florian500.familyinfo.data.GeoPoint
+import de.florian500.familyinfo.data.findLocation
 import de.florian500.familyinfo.data.locateByIp
 import de.florian500.familyinfo.data.SettingsRepository
 import de.florian500.familyinfo.data.SportMode
@@ -52,7 +53,9 @@ import de.florian500.familyinfo.ui.theme.AppBackground
 import de.florian500.familyinfo.ui.theme.PanelBackground
 import de.florian500.familyinfo.ui.theme.TextPrimary
 import de.florian500.familyinfo.ui.theme.TextSecondary
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun SettingsScreen(
@@ -75,8 +78,8 @@ fun SettingsScreen(
     LaunchedEffect(latText, lonText) {
         val lat = latText.toDoubleOrNull()
         val lon = lonText.toDoubleOrNull()
+        locationError = (latText.isNotEmpty() && lat == null) || (lonText.isNotEmpty() && lon == null)
         if (lat != null && lon != null) {
-            locationError = false
             settingsRepo.setLocation(GeoPoint(lat, lon))
         }
     }
@@ -89,75 +92,46 @@ fun SettingsScreen(
         locateError = false
     }
 
-    fun locate(fromIndex: Int = 0) {
-        // getCurrentLocation/getLastKnownLocation throw SecurityException without the
-        // permission; bail out instead of relying on the generic catch below.
+    val lm = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
+
+    /** Live fix from one provider, raced against a timeout: a provider that cannot fix never calls back. */
+    suspend fun liveFix(provider: String): GeoPoint? {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
             != PackageManager.PERMISSION_GRANTED
-        ) {
-            locateError = true
-            return
-        }
-        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val providers = listOf(
-            LocationManager.FUSED_PROVIDER,
-            LocationManager.NETWORK_PROVIDER,
-            LocationManager.GPS_PROVIDER,
-        )
-        if (fromIndex >= providers.size) {
-            // no live fix — fall back to a cached last-known fix
-            for (provider in providers) {
-                try {
-                    val last = lm.getLastKnownLocation(provider)
-                    if (last != null) {
-                        applyLocation(GeoPoint(last.latitude, last.longitude))
-                        return
-                    }
-                } catch (e: SecurityException) {
-                    // no location permission yet
-                    return
-                }
-            }
-            locateError = true
-            return
-        }
-        val provider = providers[fromIndex]
-        if (provider !in lm.allProviders) {
-            locate(fromIndex + 1)
-            return
-        }
+        ) return null // getCurrentLocation throws SecurityException without the permission
+        if (provider !in lm.allProviders) return null
         val executor = java.util.concurrent.Executor { runnable ->
             android.os.Handler(android.os.Looper.getMainLooper()).post(runnable)
         }
-        // Race the provider against a timeout: without one, a provider that
-        // cannot fix (GPS with no satellites, network provider disabled)
-        // never invokes the callback and the button appears to do nothing.
-        val handler = android.os.Handler(android.os.Looper.getMainLooper())
-        var settled = false
-        val timeout = Runnable {
-            if (settled) return@Runnable
-            settled = true
-            locate(fromIndex + 1)
-        }
-        handler.postDelayed(timeout, 8_000L)
-        try {
-            lm.getCurrentLocation(provider, null, executor) { location ->
-                if (settled) return@getCurrentLocation
-                settled = true
-                handler.removeCallbacks(timeout)
-                if (location != null) {
-                    applyLocation(GeoPoint(location.latitude, location.longitude))
-                } else {
-                    locate(fromIndex + 1)
-                }
+        return runCatching {
+            val fix = CompletableDeferred<GeoPoint?>()
+            lm.getCurrentLocation(provider, null, executor) { loc ->
+                fix.complete(loc?.let { GeoPoint(it.latitude, it.longitude) })
             }
-        } catch (e: Exception) {
-            // provider unavailable (e.g. FUSED without Play Services) — try the next one
-            if (!settled) {
-                settled = true
-                handler.removeCallbacks(timeout)
-                locate(fromIndex + 1)
-            }
+            // A provider that cannot fix never completes the deferred; the timeout ends the wait.
+            withTimeoutOrNull(8_000L) { fix.await() }
+        }.getOrNull()
+    }
+
+    suspend fun cachedFix(provider: String): GeoPoint? =
+        runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
+            ?.let { GeoPoint(it.latitude, it.longitude) }
+
+    suspend fun locate() {
+        val p = findLocation(
+            byIp = { locateByIp() },
+            providers = listOf(
+                LocationManager.FUSED_PROVIDER,
+                LocationManager.NETWORK_PROVIDER,
+                LocationManager.GPS_PROVIDER,
+            ),
+            liveFix = { provider -> liveFix(provider) },
+            cachedFix = { provider -> cachedFix(provider) },
+        )
+        if (p == null) {
+            locateError = true
+        } else {
+            applyLocation(p)
         }
     }
 
@@ -165,7 +139,7 @@ fun SettingsScreen(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         locateError = false
-        if (granted) locate() else locateError = true
+        if (granted) scope.launch { locate() } else locateError = true
     }
 
     Column(
@@ -268,19 +242,11 @@ fun SettingsScreen(
                 onClick = {
                     locateError = false
                     scope.launch {
-                        // IP-based geolocation first: fast and works on this tablet where
-                        // the network provider is disabled and GPS has no fix.
-                        val byIp = locateByIp()
-                        if (byIp != null) {
-                            applyLocation(byIp)
-                            return@launch
-                        }
-                        // Fallback: device location providers (needs permission).
-                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-                            == PackageManager.PERMISSION_GRANTED
-                        ) {
-                            locate()
-                        } else {
+                        locate()
+                        // Nothing found and no permission yet: ask for it, then retry on grant.
+                        if (locateError && ContextCompat.checkSelfPermission(
+                            context, Manifest.permission.ACCESS_FINE_LOCATION,
+                        ) != PackageManager.PERMISSION_GRANTED) {
                             requestLocationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
                         }
                     }
