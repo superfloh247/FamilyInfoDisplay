@@ -32,6 +32,7 @@ import de.florian500.familyinfo.data.OpenMeteoClient
 import de.florian500.familyinfo.data.WeatherMode
 import de.florian500.familyinfo.data.WeatherSnapshot
 import de.florian500.familyinfo.data.displayFor
+import de.florian500.familyinfo.data.millisUntilSlot
 import de.florian500.familyinfo.data.weatherMode
 import de.florian500.familyinfo.ui.theme.Alert
 import de.florian500.familyinfo.ui.theme.Ok
@@ -46,7 +47,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import java.time.Duration
 import java.time.ZonedDateTime
 
 sealed interface WeatherState {
@@ -118,7 +118,7 @@ class WeatherController(
                 if (snapshot != null) {
                     _state.value = WeatherState.Data(snapshot, mode, toggleVisible = mode == WeatherMode.TODAY)
                 }
-                delay(millisUntilNextRefresh(now()))
+                delay(millisUntilSlot(now(), REFRESH_MINUTES))
             }
         }
     }
@@ -126,16 +126,6 @@ class WeatherController(
 
 /** Wall-clock refresh slots, every 15 min (matches the Segelwetter web tile). */
 private val REFRESH_MINUTES = intArrayOf(5, 20, 35, 50)
-
-/** Ms from [now] until the next :05/:20/:35/:50 slot; always > 0 (a fetch straddling a slot skips it). */
-internal fun millisUntilNextRefresh(now: ZonedDateTime): Long {
-    val next = REFRESH_MINUTES.firstOrNull { it > now.minute }
-    val target = now.withMinute(next ?: REFRESH_MINUTES.first())
-        .plusHours(if (next == null) 1 else 0)
-        .withSecond(0)
-        .withNano(0)
-    return Duration.between(now, target).toMillis()
-}
 
 class WeatherTile(val controller: WeatherController) : FamilyTile {
     override val id: String = "weather"
