@@ -258,10 +258,8 @@ Inputs the spec does not spell out that a person using the tablet will hit — e
       val calendar: FamilyTile,
       val sportwetter: FamilyTile,
       val faults: FamilyTile,
-      /** Display order (spec §7.1): printer, washer, dishwasher. */
-      val devices: List<FamilyTile>,
-      /** One poller per entry of [devices], same order. */
-      val devicePollers: List<Poller<DeviceStatus?>>,
+      /** Display order (spec §7.1): printer, washer, dishwasher. Each tile owns its poller. */
+      val devices: List<ProgressTile>,
   ) {
       /** Toggleable tiles in display order (spec §7.1): weather, calendar, sportwetter. */
       val toggleable: List<FamilyTile>
@@ -270,9 +268,9 @@ Inputs the spec does not spell out that a person using the tablet will hit — e
   @Composable fun HomeScreen(host: TileHost, hidden: Set<String>, onOpenSettings: () -> Unit)
   @Composable fun SettingsScreen(settingsRepo: SettingsRepository, toggleable: List<FamilyTile>, onBack: () -> Unit, onOpenAbout: () -> Unit)
   ```
-  `FamilyTile` loses `defaultVisible`; `PlaceholderTile`, `TileRegistry` and `visibleTiles` are deleted (after Task 7 filtering lives in the slot builders, so the helper would be dead). Device ids become constants in `TileHost` (`PRINTER_ID`, `WASHER_ID`, `DISHWASHER_ID`). `SportwetterTile` takes `mode: Flow<SportMode>` (from `SettingsRepository.sportMode`) instead of the registry's `MutableStateFlow`. `TileHost` tiles are typed `FamilyTile` so Task 7 can build a stub host in a JVM test; `Poller` lives in `data/`, so the stub pollers are JVM-testable too.
+  `FamilyTile` loses `defaultVisible`; `PlaceholderTile`, `TileRegistry` and `visibleTiles` are deleted (after Task 7 filtering lives in the slot builders, so the helper would be dead). Device ids become constants in `TileHost` (`PRINTER_ID`, `WASHER_ID`, `DISHWASHER_ID`). `SportwetterTile` takes `mode: Flow<SportMode>` (from `SettingsRepository.sportMode`) instead of the registry's `MutableStateFlow`. `TileHost` tiles are typed `FamilyTile` (devices as `ProgressTile`) so Task 7 can build a stub host in a JVM test — the slot builders never call `render()`, and `Poller` lives in `data/`, so stub pollers are JVM-testable too.
 
-- [ ] **Step 1: Implement `TileHost`** — construct `WeatherController(OpenMeteoClient.production())` + `WeatherTile`, `SportwetterTile(settingsRepo.sportMode)`, `HomeMaticTile(poller)` and three `ProgressTile`s (printer, washer, dishwasher) whose `Poller`s are kept in `devicePollers` in the same order; `start(scope, location)` starts the weather controller, the HomeMatic poller and every device poller. `toggleable = listOf(weather, calendar, sportwetter)`.
+- [ ] **Step 1: Implement `TileHost`** — construct `WeatherController(OpenMeteoClient.production())` + `WeatherTile`, `SportwetterTile(settingsRepo.sportMode)`, `HomeMaticTile(poller)` and three `ProgressTile`s (printer, washer, dishwasher), each holding its own `Poller<DeviceStatus?>`; `start(scope, location)` starts the weather controller, the HomeMatic poller and every device poller. `toggleable = listOf(weather, calendar, sportwetter)`.
 - [ ] **Step 2: Rewire `MainActivity`** — build `calendarRepo` and `CalendarTile` as today, create `TileHost`, call `host.start(lifecycleScope, null)`; keep `LaunchedEffect(location) { host.weatherController.start(lifecycleScope, location) }`; pass `host` to `HomeScreen` and `host.toggleable` to `SettingsScreen`; delete `TileRegistry` references and the `LaunchedEffect(sportMode)`.
 - [ ] **Step 3: Update `SettingsScreen`** to iterate the `toggleable` list — delete `allToggleableTiles` (order now lives in one place).
 - [ ] **Step 4: Run `./gradlew :app:testDebugUnitTest && ./gradlew :app:assembleDebug`** — expected PASS (delete `TileRegistryTest.kt`; Task 7 replaces its coverage).

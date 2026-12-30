@@ -47,7 +47,7 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: (
     val sportwetter = visible.firstOrNull { it.id == "sportwetter" }
     val showCalendar = "calendar" !in hidden && calendarTile != null
     val extra = visible.filter { it.id !in setOf("weather", "calendar", "sportwetter") }
-    val homeMaticErrors = TileRegistry.homeMaticController.errors.collectAsStateWithLifecycle(emptyList()).value
+    val homeMaticErrors = TileRegistry.homeMaticPoller.value.collectAsStateWithLifecycle(emptyList()).value
 
     Column(
         modifier = Modifier
@@ -91,24 +91,15 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: (
                 }
             }
         }
-        val appliances = TileRegistry.appliances
-        val applianceStatuses = appliances.map { it.controller.status.collectAsStateWithLifecycle(null).value }
-        val printerStatus = TileRegistry.printerTile.controller.status.collectAsStateWithLifecycle(null).value
-        if (sportwetter != null || applianceStatuses.any { it?.running == true } || printerStatus?.running == true) {
+        val deviceStatuses = TileRegistry.devices.map { it.poller.value.collectAsStateWithLifecycle(null).value }
+        if (sportwetter != null || deviceStatuses.any { it?.running == true }) {
             Column(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                AnimatedVisibility(
-                    visible = printerStatus?.running == true,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    Box(modifier = Modifier.fillMaxWidth()) { TileRegistry.printerTile.render() }
-                }
-                appliances.forEachIndexed { i, tile ->
+                TileRegistry.devices.forEachIndexed { i, tile ->
                     AnimatedVisibility(
-                        visible = applianceStatuses[i]?.running == true,
+                        visible = deviceStatuses[i]?.running == true,
                         enter = fadeIn(),
                         exit = fadeOut(),
                     ) {

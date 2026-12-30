@@ -1,0 +1,19 @@
+# SDD ledger — plan: docs/superpowers/plans/2026-12-29-code-quality-refactor.md
+Spec: docs/superpowers/specs/2026-12-29-code-quality-refactor-design.md (read)
+Branch: refactor/code-quality (BASE 362515f for the app code; docs commit e6126b5)
+Setup: Ruling: superpowers:test-driven-development / verification-before-completion / using-git-worktrees are not installed in .agents/skills — followed their spirit (watch each test fail, then pass; evidence per task) — cost: no external gate, final review covers it.
+Pre-flight: checking shared interfaces (Poller, DeviceStatus, TileHost, CalendarRepository, WeatherController).
+Pre-flight rows:
+- T1->T4/T9: httpGet(url,timeoutMs) + lenientJson + IOBROKER_URL; IpGeoLocator needs null-on-error, httpGet throws -> T1 step 4 wraps it in runCatching. OK.
+- T2->T4/T5/T6/T7: Poller<T>(initial, delayMs, fetch, onError) with value/start/refresh/set; T6 devicePollers: List<Poller<DeviceStatus?>> needs DeviceStatus (T4) -> order T4 before T6 holds. OK.
+- T3->T5: millisUntilSlot(now, IntArray); T5 delayMs uses it with REFRESH_MINUTES. OK.
+- T4->T6: ProgressTile(id,title,iconRes,poller) + DeviceStatus.phaseIcon. OK.
+- T5->T6/T7: WeatherController(client, now) with state/start(scope,location)/toggleMode; _state deleted -> WeatherToggleTest must drop controllerWithData. OK.
+- T6->T7: TileHost(weatherController, weather, calendar, sportwetter, faults, devices, devicePollers). OK.
+- T8 after T6: T6 wires CalendarRepository as today (context-only ctor, events()); T8 changes ctor -> MainActivity touched twice. Ruling: keep T6 wiring as-is, T8 updates it — cost: one extra MainActivity edit.
+Task 1: complete (commits 362515f..f868714, tests: ./gradlew :app:testDebugUnitTest --offline -> BUILD SUCCESSFUL)
+Task 2: complete (commits f868714..dee5ae9, tests: ./gradlew :app:testDebugUnitTest --offline -> 70 tests, 0 failures)
+Task 2: Ruling: android.util.Log is not mocked in JVM tests -> build.gradle.kts testOptions.unitTests.isReturnDefaultValues = true (AGP Kotlin DSL needs the is-prefix) — Log.e becomes a no-op on the JVM, real on device; cost if wrong: a unit test that relies on an android.util side effect would silently pass.
+Task 2: Ruling: plan's start_cancels_the_previous_loop asserted 2 fetches; probed scheduler semantics (backgroundScope coroutines only run when virtual time advances) -> 2 is correct, comment now explains why; cost if wrong: none.
+Task 3: complete (commits dee5ae9..1c0fe7a, tests: ./gradlew :app:testDebugUnitTest --offline -> 71 tests, 0 failures)
+Task 3: Ruling: plan's single_slot_rolls_to_next_hour used at(10, 10) which asserts 55 min but the helper measures from the exact second (3290000) — kept the helper's existing semantics (unchanged from millisUntilNextRefresh) and used at(10); cost if wrong: none, slot math is second-exact either way.

@@ -5,7 +5,7 @@ class HomeConnectClient(
     private val baseUrl: String,
     private val fetchText: suspend (url: String) -> String,
 ) {
-    suspend fun status(deviceId: String): ApplianceStatus {
+    suspend fun status(deviceId: String): DeviceStatus {
         val state = "$deviceId.status.BSH_Common_Status_OperationState"
         val type = "$deviceId.general.type"
         val progress = "$deviceId.programs.active.options.BSH_Common_Option_ProgramProgress"
@@ -16,11 +16,11 @@ class HomeConnectClient(
         fun value(id: String): String = entries.firstOrNull { it.id == id }?.value?.text() ?: ""
 
         val prog = value(progress).toIntOrNull()?.coerceIn(0, 100) ?: 0
-        return ApplianceStatus(
+        return DeviceStatus(
             running = isRunning(value(state)),
             progress = prog,
             remainingSeconds = value(remaining).toIntOrNull()?.coerceAtLeast(0) ?: 0,
-            phase = phaseFor(parseType(value(type)), prog),
+            phaseIcon = phaseFor(parseType(value(type)), prog).icon,
         )
     }
 

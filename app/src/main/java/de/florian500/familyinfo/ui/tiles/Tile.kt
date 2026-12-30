@@ -27,9 +27,12 @@ import kotlin.math.sign
 import kotlin.math.sin
 import de.florian500.familyinfo.R
 import de.florian500.familyinfo.data.BambuClient
+import de.florian500.familyinfo.data.DeviceStatus
 import de.florian500.familyinfo.data.HomeConnectClient
 import de.florian500.familyinfo.data.HomeMaticClient
+import de.florian500.familyinfo.data.HomeMaticError
 import de.florian500.familyinfo.data.OpenMeteoClient
+import de.florian500.familyinfo.data.Poller
 import de.florian500.familyinfo.data.SportMode
 import de.florian500.familyinfo.ui.theme.PanelBackground
 import de.florian500.familyinfo.ui.theme.PanelBorder
@@ -52,7 +55,14 @@ object TileRegistry {
     val weatherTile = WeatherTile(weatherController)
     /** Current sports-weather choice; synced from settings by MainActivity. */
     val sportMode = MutableStateFlow(SportMode.SEGEL)
-    val homeMaticController = HomeMaticController(HomeMaticClient.production())
+    /** HomeMatic faults: keep the last known errors when a fetch fails. */
+    val homeMaticPoller = Poller<List<HomeMaticError>>(
+        initial = emptyList(),
+        delayMs = { 600_000L },
+        fetch = { HomeMaticClient.production().errors() },
+        onError = { _, current -> current },
+    )
+
     val all: List<FamilyTile> = listOf(
         weatherTile,
         SportwetterTile(sportMode),
@@ -62,46 +72,52 @@ object TileRegistry {
      * HomeMatic fault tile above the weather tile. It appears only while faults are active,
      * so it is not toggleable in settings and stays out of [all].
      */
-    val homeMaticTile = HomeMaticTile(homeMaticController)
+    val homeMaticTile = HomeMaticTile(homeMaticPoller)
 
     /**
-     * Home Connect appliances above the Sportwetter tile. They appear only while the device runs,
+     * Devices above the Sportwetter tile, in display order. They appear only while running,
      * so they are not toggleable in settings and stay out of [all].
+     * A failed fetch hides the tile: a device that cannot be read looks off.
      */
-    val appliances: List<ApplianceTile> = listOf(
-        ApplianceTile(
-            id = "washer",
-            title = "Waschmaschine",
-            iconRes = R.drawable.ic_washer,
-            controller = ApplianceController(
-                HomeConnectClient.production(),
-                "homeconnect.0.BOSCH-WAV28G43-68A40E96C704",
+    val devices: List<ProgressTile> = run {
+        val homeConnect = HomeConnectClient.production()
+        val bambu = BambuClient.production()
+        listOf(
+            ProgressTile(
+                id = "printer",
+                title = "3D-Drucker",
+                iconRes = R.drawable.ic_printer,
+                poller = Poller<DeviceStatus?>(
+                    initial = null,
+                    delayMs = { 60_000L },
+                    fetch = { bambu.status("bambulab.0.01S00C341100322") },
+                    onError = { _, _ -> null },
+                ),
             ),
-        ),
-        ApplianceTile(
-            id = "dishwasher",
-            title = "Geschirrspüler",
-            iconRes = R.drawable.ic_dishwasher,
-            controller = ApplianceController(
-                HomeConnectClient.production(),
-                "homeconnect.0.014050538281000300",
+            ProgressTile(
+                id = "washer",
+                title = "Waschmaschine",
+                iconRes = R.drawable.ic_washer,
+                poller = Poller<DeviceStatus?>(
+                    initial = null,
+                    delayMs = { 60_000L },
+                    fetch = { homeConnect.status("homeconnect.0.BOSCH-WAV28G43-68A40E96C704") },
+                    onError = { _, _ -> null },
+                ),
             ),
-        ),
-    )
-
-    /**
-     * 3D printer above the Sportwetter tile. It appears only while printing,
-     * so it is not toggleable in settings and stays out of [all].
-     */
-    val printerTile = PrinterTile(
-        id = "printer",
-        title = "3D-Drucker",
-        iconRes = R.drawable.ic_printer,
-        controller = PrinterController(
-            BambuClient.production(),
-            "bambulab.0.01S00C341100322",
-        ),
-    )
+            ProgressTile(
+                id = "dishwasher",
+                title = "Geschirrspüler",
+                iconRes = R.drawable.ic_dishwasher,
+                poller = Poller<DeviceStatus?>(
+                    initial = null,
+                    delayMs = { 60_000L },
+                    fetch = { homeConnect.status("homeconnect.0.014050538281000300") },
+                    onError = { _, _ -> null },
+                ),
+            ),
+        )
+    }
 }
 
 /** Filter [TileRegistry.all] by hidden ids, preserving registry order. */

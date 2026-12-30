@@ -31,7 +31,7 @@ class HomeConnectClientTest {
         val status = client.status(device)
         assertEquals("http://maxi:8087/getBulk/${ids.joinToString(",")}/", requested)
         assertEquals(
-            ApplianceStatus(running = true, progress = 93, remainingSeconds = 600, phase = AppliancePhase.Spin),
+            DeviceStatus(running = true, progress = 93, remainingSeconds = 600, phaseIcon = AppliancePhase.Spin.icon),
             status,
         )
     }
@@ -40,6 +40,17 @@ class HomeConnectClientTest {
     fun ready_and_off_states_are_not_running() = runTest {
         val client = HomeConnectClient("http://maxi:8087") { bulk("Ready", "Dishwasher", 0, 9180) }
         assertEquals(false, client.status(device).running)
+    }
+
+    @Test
+    fun garbage_values_degrade_to_zero_instead_of_throwing() = runTest {
+        val client = HomeConnectClient("http://maxi:8087") {
+            """[{"id": "${ids[2]}", "val": "NaN"}, {"id": "${ids[3]}", "val": "garbage"}]"""
+        }
+        val status = client.status(device)
+        assertEquals(0, status.progress)
+        assertEquals(0, status.remainingSeconds)
+        assertEquals(false, status.running)
     }
 
     @Test
@@ -52,7 +63,7 @@ class HomeConnectClientTest {
     fun missing_values_degrade_to_zero_progress() = runTest {
         val client = HomeConnectClient("http://maxi:8087") { bulk("Run", "Dishwasher", null, null) }
         val status = client.status(device)
-        assertEquals(ApplianceStatus(running = true, progress = 0, remainingSeconds = 0, phase = AppliancePhase.Rinse), status)
+        assertEquals(DeviceStatus(running = true, progress = 0, remainingSeconds = 0, phaseIcon = AppliancePhase.Rinse.icon), status)
     }
 }
 

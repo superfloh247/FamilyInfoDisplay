@@ -14,14 +14,6 @@ enum class AppliancePhase(val icon: String) {
     Dry("☀️"),
 }
 
-/** Live status of one Home Connect appliance. */
-data class ApplianceStatus(
-    val running: Boolean,
-    val progress: Int,
-    val remainingSeconds: Int,
-    val phase: AppliancePhase,
-)
-
 /** Operation states that mean "a program is running" (BSH.Common.EnumType.OperationState.*). */
 private val RUNNING_STATES = setOf("Run", "DelayedStart", "Pause")
 
