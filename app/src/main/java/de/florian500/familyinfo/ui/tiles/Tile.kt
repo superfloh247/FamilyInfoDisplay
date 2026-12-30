@@ -34,6 +34,7 @@ import de.florian500.familyinfo.data.HomeMaticError
 import de.florian500.familyinfo.data.OpenMeteoClient
 import de.florian500.familyinfo.data.Poller
 import de.florian500.familyinfo.data.SportMode
+import de.florian500.familyinfo.data.WeatherController
 import de.florian500.familyinfo.ui.theme.PanelBackground
 import de.florian500.familyinfo.ui.theme.PanelBorder
 import de.florian500.familyinfo.ui.theme.TextPrimary
