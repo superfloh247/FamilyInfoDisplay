@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -25,121 +24,16 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sign
 import kotlin.math.sin
-import de.florian500.familyinfo.R
-import de.florian500.familyinfo.data.BambuClient
-import de.florian500.familyinfo.data.DeviceStatus
-import de.florian500.familyinfo.data.HomeConnectClient
-import de.florian500.familyinfo.data.HomeMaticClient
-import de.florian500.familyinfo.data.HomeMaticError
-import de.florian500.familyinfo.data.OpenMeteoClient
-import de.florian500.familyinfo.data.Poller
-import de.florian500.familyinfo.data.SportMode
-import de.florian500.familyinfo.data.WeatherController
 import de.florian500.familyinfo.ui.theme.PanelBackground
 import de.florian500.familyinfo.ui.theme.PanelBorder
 import de.florian500.familyinfo.ui.theme.TextPrimary
-import de.florian500.familyinfo.ui.theme.TextSecondary
-import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Contract for a home-screen tile (spec §7.1). */
 interface FamilyTile {
     val id: String
     val title: String
-    val defaultVisible: Boolean
     @Composable
     fun render()
-}
-
-/** Static registry of the tiles, in spec order (spec §7.1). */
-object TileRegistry {
-    val weatherController = WeatherController(OpenMeteoClient.production())
-    val weatherTile = WeatherTile(weatherController)
-    /** Current sports-weather choice; synced from settings by MainActivity. */
-    val sportMode = MutableStateFlow(SportMode.SEGEL)
-    /** HomeMatic faults: keep the last known errors when a fetch fails. */
-    val homeMaticPoller = Poller<List<HomeMaticError>>(
-        initial = emptyList(),
-        delayMs = { 600_000L },
-        fetch = { HomeMaticClient.production().errors() },
-        onError = { _, current -> current },
-    )
-
-    val all: List<FamilyTile> = listOf(
-        weatherTile,
-        SportwetterTile(sportMode),
-    )
-
-    /**
-     * HomeMatic fault tile above the weather tile. It appears only while faults are active,
-     * so it is not toggleable in settings and stays out of [all].
-     */
-    val homeMaticTile = HomeMaticTile(homeMaticPoller)
-
-    /**
-     * Devices above the Sportwetter tile, in display order. They appear only while running,
-     * so they are not toggleable in settings and stay out of [all].
-     * A failed fetch hides the tile: a device that cannot be read looks off.
-     */
-    val devices: List<ProgressTile> = run {
-        val homeConnect = HomeConnectClient.production()
-        val bambu = BambuClient.production()
-        listOf(
-            ProgressTile(
-                id = "printer",
-                title = "3D-Drucker",
-                iconRes = R.drawable.ic_printer,
-                poller = Poller<DeviceStatus?>(
-                    initial = null,
-                    delayMs = { 60_000L },
-                    fetch = { bambu.status("bambulab.0.01S00C341100322") },
-                    onError = { _, _ -> null },
-                ),
-            ),
-            ProgressTile(
-                id = "washer",
-                title = "Waschmaschine",
-                iconRes = R.drawable.ic_washer,
-                poller = Poller<DeviceStatus?>(
-                    initial = null,
-                    delayMs = { 60_000L },
-                    fetch = { homeConnect.status("homeconnect.0.BOSCH-WAV28G43-68A40E96C704") },
-                    onError = { _, _ -> null },
-                ),
-            ),
-            ProgressTile(
-                id = "dishwasher",
-                title = "Geschirrspüler",
-                iconRes = R.drawable.ic_dishwasher,
-                poller = Poller<DeviceStatus?>(
-                    initial = null,
-                    delayMs = { 60_000L },
-                    fetch = { homeConnect.status("homeconnect.0.014050538281000300") },
-                    onError = { _, _ -> null },
-                ),
-            ),
-        )
-    }
-}
-
-/** Filter [TileRegistry.all] by hidden ids, preserving registry order. */
-fun visibleTiles(hidden: Set<String>): List<FamilyTile> = TileRegistry.all.filter { it.id !in hidden }
-
-/** Simple placeholder tile: panel with title + "In Arbeit…" (spec §7.1). */
-class PlaceholderTile(
-    override val id: String,
-    override val title: String,
-    override val defaultVisible: Boolean = true,
-) : FamilyTile {
-    @Composable
-    override fun render() {
-        Panel(modifier = Modifier.fillMaxSize(), title = title) {
-            Text(
-                text = "In Arbeit…",
-                color = TextSecondary,
-                modifier = Modifier.padding(16.dp),
-            )
-        }
-    }
 }
 
 /**

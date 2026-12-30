@@ -25,9 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import de.florian500.familyinfo.ui.tiles.FamilyTile
-import de.florian500.familyinfo.ui.tiles.TileRegistry
-import de.florian500.familyinfo.ui.tiles.visibleTiles
+import de.florian500.familyinfo.ui.tiles.TileHost
 import de.florian500.familyinfo.ui.theme.AppBackground
 import de.florian500.familyinfo.ui.theme.TextSecondary
 
@@ -35,19 +33,15 @@ import de.florian500.familyinfo.ui.theme.TextSecondary
  * Fixed two-column layout (spec §7.1).
  * col 1: HomeMatic-Meldungen tile (only while HomeMatic faults are active) above weather (hugs its contents)
  *        + calendar (fills rest, content scrollable)
- * col 2: appliance tiles (only while running) above the sportwetter, which fills the rest
+ * col 2: device tiles (only while running) above the sportwetter, which fills the rest
  * Hidden tiles collapse; remaining tiles in their column expand (weights renormalize).
- * `calendarTile` is injected (needs Context + permission callback, T4S4 wiring note).
- * Future tiles beyond the initial three are appended in a row below col 1 (spec §7.1).
  */
 @Composable
-fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: () -> Unit) {
-    val visible = visibleTiles(hidden)
-    val weather = visible.firstOrNull { it.id == "weather" }
-    val sportwetter = visible.firstOrNull { it.id == "sportwetter" }
-    val showCalendar = "calendar" !in hidden && calendarTile != null
-    val extra = visible.filter { it.id !in setOf("weather", "calendar", "sportwetter") }
-    val homeMaticErrors = TileRegistry.homeMaticPoller.value.collectAsStateWithLifecycle(emptyList()).value
+fun HomeScreen(host: TileHost, hidden: Set<String>, onOpenSettings: () -> Unit) {
+    val weather = host.weather.takeUnless { it.id in hidden }
+    val calendar = host.calendar.takeUnless { it.id in hidden }
+    val sportwetter = host.sportwetter.takeUnless { it.id in hidden }
+    val homeMaticErrors = host.faults.poller.value.collectAsStateWithLifecycle(emptyList()).value
 
     Column(
         modifier = Modifier
@@ -73,31 +67,23 @@ fun HomeScreen(hidden: Set<String>, calendarTile: FamilyTile?, onOpenSettings: (
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
-                Box(modifier = Modifier.fillMaxWidth()) { TileRegistry.homeMaticTile.render() }
+                Box(modifier = Modifier.fillMaxWidth()) { host.faults.render() }
             }
-            if (weather != null && showCalendar) {
+            if (weather != null && calendar != null) {
                 Box(modifier = Modifier.fillMaxWidth()) { weather.render() }
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) { calendarTile?.render() }
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) { calendar.render() }
             } else {
                 weather?.let { Box(modifier = Modifier.weight(1f).fillMaxWidth()) { it.render() } }
-                if (showCalendar) Box(modifier = Modifier.weight(1f).fillMaxWidth()) { calendarTile?.render() }
-            }
-            if (extra.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.weight(0.4f).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    extra.forEach { t -> Box(modifier = Modifier.weight(1f)) { t.render() } }
-                }
+                calendar?.let { Box(modifier = Modifier.weight(1f).fillMaxWidth()) { it.render() } }
             }
         }
-        val deviceStatuses = TileRegistry.devices.map { it.poller.value.collectAsStateWithLifecycle(null).value }
+        val deviceStatuses = host.devices.map { it.poller.value.collectAsStateWithLifecycle(null).value }
         if (sportwetter != null || deviceStatuses.any { it?.running == true }) {
             Column(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                TileRegistry.devices.forEachIndexed { i, tile ->
+                host.devices.forEachIndexed { i, tile ->
                     AnimatedVisibility(
                         visible = deviceStatuses[i]?.running == true,
                         enter = fadeIn(),

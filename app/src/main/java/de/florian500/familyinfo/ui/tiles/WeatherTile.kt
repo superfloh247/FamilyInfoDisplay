@@ -26,7 +26,6 @@ import de.florian500.familyinfo.ui.theme.TextSecondary
 class WeatherTile(val controller: WeatherController) : FamilyTile {
     override val id: String = "weather"
     override val title: String = "Wetter"
-    override val defaultVisible: Boolean = true
 
     @Composable
     override fun render() {

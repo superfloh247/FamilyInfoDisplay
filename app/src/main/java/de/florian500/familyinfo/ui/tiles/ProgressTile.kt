@@ -46,8 +46,6 @@ class ProgressTile(
     private val iconRes: Int,
     val poller: Poller<DeviceStatus?>,
 ) : FamilyTile {
-    override val defaultVisible: Boolean = true
-
     @Composable
     override fun render() {
         val status = poller.value.collectAsStateWithLifecycle(null).value

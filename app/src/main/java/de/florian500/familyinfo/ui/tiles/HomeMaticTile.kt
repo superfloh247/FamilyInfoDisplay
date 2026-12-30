@@ -19,10 +19,9 @@ import de.florian500.familyinfo.ui.theme.Warn
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** HomeMatic-Meldungen tile: active HomeMatic faults (unreachable, battery, thermostat valve). Empty means hidden. */
-class HomeMaticTile(private val poller: Poller<List<HomeMaticError>>) : FamilyTile {
+class HomeMaticTile(val poller: Poller<List<HomeMaticError>>) : FamilyTile {
     override val id = "fehler"
     override val title = "HomeMatic-Meldungen"
-    override val defaultVisible = true
 
     @Composable
     override fun render() {

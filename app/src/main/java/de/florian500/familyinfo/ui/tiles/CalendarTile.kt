@@ -14,7 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,12 +43,11 @@ class CalendarTile(
 ) : FamilyTile {
     override val id: String = "calendar"
     override val title: String = "Termine"
-    override val defaultVisible: Boolean = true
 
     @Composable
     override fun render() {
-        val hasPermission by permissionGranted.collectAsState()
-        val events by repo.events().collectAsState()
+        val hasPermission by permissionGranted.collectAsStateWithLifecycle()
+        val events by repo.events().collectAsStateWithLifecycle()
         Panel(modifier = Modifier.fillMaxSize(), title = title) {
             if (!hasPermission) {
                 NoPermission(onRequestPermission)

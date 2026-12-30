@@ -46,7 +46,6 @@ import de.florian500.familyinfo.data.locateByIp
 import de.florian500.familyinfo.data.SettingsRepository
 import de.florian500.familyinfo.data.SportMode
 import de.florian500.familyinfo.ui.tiles.FamilyTile
-import de.florian500.familyinfo.ui.tiles.TileRegistry
 import de.florian500.familyinfo.ui.theme.Accent
 import de.florian500.familyinfo.ui.theme.Alert
 import de.florian500.familyinfo.ui.theme.AppBackground
@@ -55,17 +54,10 @@ import de.florian500.familyinfo.ui.theme.TextPrimary
 import de.florian500.familyinfo.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 
-/** All toggleable tiles, fixed order: weather, calendar, sportwetter (calendar injected). */
-fun allToggleableTiles(calendarTile: FamilyTile): List<FamilyTile> {
-    val base = TileRegistry.all.toMutableList()
-    base.add(1, calendarTile)
-    return base
-}
-
 @Composable
 fun SettingsScreen(
     settingsRepo: SettingsRepository,
-    calendarTile: FamilyTile,
+    toggleable: List<FamilyTile>,
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
 ) {
@@ -208,7 +200,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("Kacheln", color = TextSecondary, style = MaterialTheme.typography.titleMedium)
-            allToggleableTiles(calendarTile).forEach { tile ->
+            toggleable.forEach { tile ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,

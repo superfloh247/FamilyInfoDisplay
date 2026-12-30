@@ -17,7 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -31,13 +31,12 @@ import de.florian500.familyinfo.data.millisUntilSlot
 import de.florian500.familyinfo.ui.theme.PanelBackground
 import de.florian500.familyinfo.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
 import java.time.ZonedDateTime
 
-class SportwetterTile(private val mode: StateFlow<SportMode>) : FamilyTile {
+class SportwetterTile(private val mode: Flow<SportMode>) : FamilyTile {
     override val id: String = "sportwetter"
     override val title: String = "Sportwetter"
-    override val defaultVisible: Boolean = true
 
     @SuppressLint("SetJavaScriptEnabled")
     @Composable
@@ -46,7 +45,7 @@ class SportwetterTile(private val mode: StateFlow<SportMode>) : FamilyTile {
         val webViewHolder = remember { arrayOfNulls<WebView>(1) }
         var errorVisible by remember { mutableStateOf(false) }
         val lifecycle = LocalLifecycleOwner.current.lifecycle
-        val currentMode = mode.collectAsState().value
+        val currentMode = mode.collectAsStateWithLifecycle(SportMode.SEGEL).value
 
         DisposableEffect(lifecycle) {
             val observer = LifecycleEventObserver { _, event ->

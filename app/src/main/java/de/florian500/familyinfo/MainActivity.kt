@@ -18,12 +18,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import de.florian500.familyinfo.data.CalendarRepository
 import de.florian500.familyinfo.data.SettingsRepository
-import de.florian500.familyinfo.data.SportMode
 import de.florian500.familyinfo.ui.AboutScreen
 import de.florian500.familyinfo.ui.HomeScreen
 import de.florian500.familyinfo.ui.SettingsScreen
 import de.florian500.familyinfo.ui.tiles.CalendarTile
-import de.florian500.familyinfo.ui.tiles.TileRegistry
+import de.florian500.familyinfo.ui.tiles.productionTileHost
 import de.florian500.familyinfo.ui.theme.FamilyInfoTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -71,26 +70,24 @@ class MainActivity : ComponentActivity() {
             permissionGranted = permissionGranted,
             onRequestPermission = { requestCalendarPermission.launch(Manifest.permission.READ_CALENDAR) },
         )
-        TileRegistry.devices.forEach { it.poller.start(lifecycleScope) }
-        TileRegistry.homeMaticPoller.start(lifecycleScope)
+        val host = productionTileHost(settingsRepo, calendarTile)
+        host.start(lifecycleScope, null)
 
         setContent {
             FamilyInfoTheme {
                 var screen by remember { mutableStateOf(Screen.HOME) }
                 val hidden by settingsRepo.hiddenTileIds.collectAsStateWithLifecycle(initialValue = emptySet())
                 val location by settingsRepo.location.collectAsStateWithLifecycle(initialValue = null)
-                val sportMode by settingsRepo.sportMode.collectAsStateWithLifecycle(initialValue = SportMode.SEGEL)
                 LaunchedEffect(location) {
-                    TileRegistry.weatherController.start(lifecycleScope, location)
+                    host.weatherController.start(lifecycleScope, location)
                 }
-                LaunchedEffect(sportMode) { TileRegistry.sportMode.value = sportMode }
                 when (screen) {
-                    Screen.HOME -> HomeScreen(hidden = hidden, calendarTile = calendarTile) {
+                    Screen.HOME -> HomeScreen(host = host, hidden = hidden) {
                         screen = Screen.SETTINGS
                     }
                     Screen.SETTINGS -> SettingsScreen(
                         settingsRepo = settingsRepo,
-                        calendarTile = calendarTile,
+                        toggleable = host.toggleable,
                         onBack = { screen = Screen.HOME },
                         onOpenAbout = { screen = Screen.ABOUT },
                     )
