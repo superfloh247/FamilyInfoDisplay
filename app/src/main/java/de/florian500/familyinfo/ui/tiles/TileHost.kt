@@ -47,6 +47,8 @@ class TileHost(
 fun productionTileHost(settingsRepo: SettingsRepository, calendar: FamilyTile): TileHost {
     val homeConnect = HomeConnectClient.production()
     val bambu = BambuClient.production()
+    // One client instance: it caches the HomeMatic device names across polls.
+    val homeMatic = HomeMaticClient.production()
     fun device(id: String, title: String, iconRes: Int, fetch: suspend () -> DeviceStatus) = ProgressTile(
         id = id,
         title = title,
@@ -65,7 +67,7 @@ fun productionTileHost(settingsRepo: SettingsRepository, calendar: FamilyTile): 
             poller = Poller<List<HomeMaticError>>(
                 emptyList(),
                 { FAULT_DELAY_MS },
-                { HomeMaticClient.production().errors() },
+                { homeMatic.errors() },
                 { _, current -> current },
             ),
         ),

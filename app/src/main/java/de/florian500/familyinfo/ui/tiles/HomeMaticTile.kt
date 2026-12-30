@@ -16,7 +16,6 @@ import de.florian500.familyinfo.data.Poller
 import de.florian500.familyinfo.ui.theme.Alert
 import de.florian500.familyinfo.ui.theme.TextSecondary
 import de.florian500.familyinfo.ui.theme.Warn
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** HomeMatic-Meldungen tile: active HomeMatic faults (unreachable, battery, thermostat valve). Empty means hidden. */
 class HomeMaticTile(val poller: Poller<List<HomeMaticError>>) : FamilyTile {

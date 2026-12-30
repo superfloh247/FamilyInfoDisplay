@@ -13,6 +13,11 @@ The about screen shows this list in short form.
 - Terms: free for non-commercial use; attribution required
 - Where: `OpenMeteoClient.kt` — network requests only, no bundled data
 
+## ipwho.is (IP geolocation API)
+- Provider: ipwhois.io — https://ipwho.is/ (docs: https://ipwhois.io/docs)
+- Terms: free keyless API for non-commercial use; no license grant, terms of service apply
+- Where: `IpGeoLocator.kt` — one HTTPS request per location lookup, sends the device's public IP only
+
 ## Material Icons (AndroidX)
 - License: Apache License 2.0 — https://www.apache.org/licenses/LICENSE-2.0
 - Where: `material-icons-core` dependency, settings gear icon on the home screen

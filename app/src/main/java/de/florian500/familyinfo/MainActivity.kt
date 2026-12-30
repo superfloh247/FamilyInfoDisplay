@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
             calendarRepo.refresh()
         }
 
-        override fun onCreate(savedInstanceState: Bundle?) {
+    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         val settingsRepo = SettingsRepository.create(this)

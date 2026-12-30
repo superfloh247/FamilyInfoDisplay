@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.viewinterop.AndroidView
@@ -57,8 +56,9 @@ class SportwetterTile(private val mode: Flow<SportMode>) : FamilyTile {
             onDispose { lifecycle.removeObserver(observer) }
         }
 
-        // Reload on mode change (Segelwetter ↔ Skiwetter), then hourly at :05.
-        LaunchedEffect(currentMode) {
+        // Reload once the WebView exists (the AndroidView factory runs during layout, after this
+        // effect would otherwise have read null), on mode change, then hourly at :05.
+        LaunchedEffect(webView, currentMode) {
             webView?.loadUrl(currentMode.url)
             while (true) {
                 delay(millisUntilSlot(ZonedDateTime.now(), intArrayOf(5)))

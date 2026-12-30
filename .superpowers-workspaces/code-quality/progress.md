@@ -41,3 +41,24 @@ Task 8: complete (commits cc5ecb2..f1ae439, tests: ./gradlew :app:testDebugUnitT
 Task 9: Ruling: plan's liveFix used suspendCancellableCoroutine, but this kotlinx-coroutines version requires onCancellation and resuming a timed-out continuation throws — used CompletableDeferred + withTimeoutOrNull(8_000L) instead (same semantics: timeout yields null, a late callback is a no-op).
 Task 9: Ruling: permission request now happens in the button after locate() finds nothing (instead of inside locate()), so the IP attempt still runs first; user-visible behavior is unchanged.
 Task 9: complete (commits f1ae439..6221d8b, tests: ./gradlew :app:testDebugUnitTest :app:assembleDebug --offline -> 78 tests, 0 failures; BUILD SUCCESSFUL)
+Task 10: Ruling: no device attached (adb devices is empty), so Step 4's tablet deploy is not verifiable here — verification was testDebugUnitTest + lintDebug + assembleDebug. Deploy + visual check deferred to the final pass / the user.
+Task 10: complete (commits 6221d8b..0797438, tests: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --offline -> 78 tests, 0 failures; lint: 6 pre-existing warnings, 0 errors; BUILD SUCCESSFUL)
+Final review: self-review (subagent review failed; run natively per user request, four passes: data, tiles, screens, constraints)
+Final: fixed SportwetterTile initial load — webView was still null when LaunchedEffect ran (AndroidView factory runs in the layout phase), so loadUrl was a no-op and the tile stayed blank until the next :05 slot; keyed the effect on webView so it loads as soon as the view exists — suite 78/78
+Final: fixed TileHost rebuilding HomeMaticClient on every fetch — hoisted one instance so the device-name cache actually applies (comment claimed caching it did not) — suite 78/78
+Final: fixed dead code — duplicate collectAsStateWithLifecycle import (HomeMaticTile), unused imports (CalendarTile layout.width, SportwetterTile LocalContext), MainActivity onCreate indentation, missing trailing newlines (CalendarTile, IpGeoLocator) — suite 78/78, lint 6 pre-existing warnings / 0 errors
+Final: fixed ipwho.is undocumented — added a THIRD_PARTY_LICENSES.md section and an About-screen entry (repo rule: third-party services are documented and shown on the About screen)
+Final: Ruling: the four fixes above have no JVM-testable surface (AndroidView ordering, production wiring, dead code, docs) — verified by compile + green suite + lint instead of a failing test — cost if wrong: the Sportwetter load fix is unproven until the tablet is attached
+Final: minor (deferred): Poller.tick catches CancellationException, so a cancelled loop logs "fetch failed" and applies onError once
+Final: minor (deferred): CalendarRepository sets observerRegistered before registerContentObserver, so a throwing register is never retried
+Final: minor (deferred): CalendarRepository never unregisters its content observer (repo lives with the activity, so no leak)
+Final: minor (deferred): WeatherController.start does not clear the manual mode override when the location changes
+Final: minor (deferred): httpGet logs a failure and Poller.tick logs it again (double log per failed fetch)
+Final: minor (deferred): HomeMaticClient refetches device objects whenever its cache is empty (no devices -> extra request every poll)
+Final: minor (deferred): OpenMeteoClient falls back to anchor "" when current.time is missing, so the chart starts at the first forecast hour
+Final: minor (deferred): CalendarRepository's initial events map lacks DAY_AFTER_TOMORROW (tile reads with orEmpty, harmless)
+Final: minor (deferred): ProgressTile's 5 s remaining/end alternation loop runs while composed even when the device is idle and hidden
+Final: minor (deferred): lint ComposableNaming warning on the @Composable FamilyTile.render() interface method (pre-existing)
+Final: minor (deferred): HomeScreen settings gear floats over the top-right corner of the right column panel
+Final: minor (deferred): HomeScreen keeps the left column's 1.618 weight when every left tile is hidden
+Final: minor (deferred): SettingsScreen saves coordinates on partial input like "48." while typing
