@@ -438,3 +438,19 @@ private fun stubHost(): TileHost = TileHost(
 - [ ] **Step 3: Run `./gradlew :app:testDebugUnitTest && ./gradlew :app:lintDebug && ./gradlew :app:assembleDebug`** — expected PASS (lint clean apart from pre-existing warnings).
 - [ ] **Step 4: Deploy** — `./gradlew :app:installDebug` then `adb shell monkey -p de.florian500.familyinfo -c android.intent.category.LAUNCHER 1`; confirm weather chart, calendar days, sportwetter page, HomeMatic faults and the washer/dishwasher/printer tiles render as before.
 - [ ] **Step 5: Commit** `git commit -m "refactor(tiles): drop webview holder box, empty chrome client, duplicated kind dispatch"`
+
+## Bekannte Issues (bewusst nicht gefixt)
+
+**Linke Spalte bleibt nach Permission-Revoke + Neustart leer.**
+Entzieht man `READ_CALENDAR` (`adb shell pm revoke …`), stoppt die App und startet sie neu,
+zeichnet Compose die Panels der linken Spalte (Wetter + Termine) ohne deren Inhalt: die
+Accessibility-Hierarchie enthält die Texte mit echten Bounds, aber der letzte gerenderte Frame
+hat nur die Panel-Hintergründe. Der Zustand bleibt bis zu jeder Recomposition (z. B.
+Einstellungen → zurück) bestehen; danach ist alles korrekt. Mit erteilter Permission tritt er
+nicht auf, und wenn die Sportwetter-Kachel ausgeblendet ist (kein WebView) ebenfalls nicht.
+Kein Crash, kein `SecurityException`, keine Log-Fehler.
+
+Betroffen sind `ui/HomeScreen.kt` (`TileStack`) und `ui/tiles/SportwetterTile.kt`
+(`AndroidView`/WebView) — Verdacht: der erste Frame nach dem Start wird nicht invalidiert,
+solange das WebView im Spiel ist. Kosten, wenn das echt ist: der Nutzer sieht nach einem
+Permission-Entzug zwei leere Panels, bis er die App bedient.
