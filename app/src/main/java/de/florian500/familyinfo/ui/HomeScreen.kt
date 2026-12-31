@@ -113,7 +113,7 @@ fun HomeScreen(host: TileHost, hidden: Set<String>, onOpenSettings: () -> Unit) 
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 18.dp, end = 22.dp)
-                    .size(MaterialTheme.typography.headlineSmall.fontSize.value.dp) // gleiche Größe wie der Wetter-Toggle
+                    .size(MaterialTheme.typography.headlineSmall.fontSize.value.dp * 1.2f) // 20% größer als der Wetter-Toggle
                     .clickable(onClick = onOpenSettings),
             )
         }
