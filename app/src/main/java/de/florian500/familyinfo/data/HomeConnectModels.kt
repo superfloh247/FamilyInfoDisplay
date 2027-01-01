@@ -49,6 +49,26 @@ internal fun phaseFor(type: ApplianceType?, progress: Int): AppliancePhase = whe
 
 private val clockFormat = DateTimeFormatter.ofPattern("HH:mm")
 
+/** German label and severity for a HomeConnect event suffix (`events.<Event>`). */
+internal fun homeConnectEvent(suffix: String): Pair<String, Severity> = when (suffix) {
+    "BSH_Common_Event_ProgramAborted" -> "Programm abgebrochen" to Severity.Error
+    "BSH_Common_Event_ProgramFinished" -> "Programm fertig" to Severity.Warning
+    "Dishcare_Dishwasher_Event_SaltNearlyEmpty" -> "Salz fast leer" to Severity.Warning
+    "Dishcare_Dishwasher_Event_RinseAidNearlyEmpty" -> "Klarspüler fast leer" to Severity.Warning
+    "Dishcare_Dishwasher_Event_SmartFilterCleaningReminder" -> "Filter reinigen" to Severity.Warning
+    "Dishcare_Dishwasher_Event_MachineCareAndFilterCleaningReminder" -> "Maschinenpflege / Filter reinigen" to Severity.Warning
+    // shortcut: events the adapter adds later show their raw name as a hint; upgrade to fixed labels once one appears regularly.
+    else -> suffix.substringAfter("Event_").replace("_", " ").replace(camelSplit, "$1 $2") to Severity.Warning
+}
+
+private val camelSplit = Regex("([a-z])([A-Z])")
+
+private val modelToken = Regex("^[A-Z0-9]*\\d[A-Z0-9]*$")
+
+/** ioBroker's `general.name` without the model token: "Waschmaschine WAV28G43" → "Waschmaschine". */
+internal fun applianceName(raw: String): String =
+    raw.trim().split(" ").dropLastWhile { modelToken.matches(it) }.joinToString(" ")
+
 /** "noch 25 min" / "noch 1 h 20 min". */
 internal fun remainingText(seconds: Int): String {
     val min = (seconds + 30) / 60

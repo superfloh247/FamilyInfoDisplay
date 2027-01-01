@@ -67,6 +67,77 @@ class HomeConnectClientTest {
     }
 }
 
+class HomeConnectMessagesTest {
+
+    private val dishwasher = "homeconnect.0.014050538281000300"
+    private val washer = "homeconnect.0.BOSCH-WAV28G43-68A40E96C704"
+
+    private fun client(search: String, names: String, events: String) =
+        HomeConnectClient("http://maxi:8087") { url ->
+            when {
+                url.contains("/search") -> search
+                url.contains("general.name") -> names
+                else -> events
+            }
+        }
+
+    @Test fun present_events_become_warnings_with_device_name() = runTest {
+        val event = "$dishwasher.events.Dishcare_Dishwasher_Event_MachineCareAndFilterCleaningReminder"
+        val client = client(
+            """["$event","$dishwasher.status.BSH_Common_Status_OperationState"]""",
+            """[{"id":"$dishwasher.general.name","val":"Geschirrspüler SBH6TCX01E"}]""",
+            """[{"id":"$event","val":"BSH.Common.EnumType.EventPresentState.Present"}]""",
+        )
+        assertEquals(
+            listOf(Meldung("Geschirrspüler", "Maschinenpflege / Filter reinigen", Severity.Warning)),
+            client.messages(),
+        )
+    }
+
+    @Test fun off_events_and_garbage_are_ignored() = runTest {
+        val event = "$dishwasher.events.Dishcare_Dishwasher_Event_SaltNearlyEmpty"
+        val client = client(
+            """["$event"]""",
+            """[{"id":"$dishwasher.general.name","val":"Geschirrspüler SBH6TCX01E"}]""",
+            """[{"id":"$event","val":"BSH.Common.EnumType.EventPresentState.Off"},{"id":"$event","val":null}]""",
+        )
+        assertEquals(emptyList<Meldung>(), client.messages())
+    }
+
+    @Test fun aborted_program_is_an_error_and_unknown_events_fall_back_to_the_suffix() = runTest {
+        val client = client(
+            """["$washer.events.BSH_Common_Event_ProgramAborted","$washer.events.BSH_Common_Event_NewThing"]""",
+            """[{"id":"$washer.general.name","val":"Waschmaschine WAV28G43"}]""",
+            """[
+              {"id":"$washer.events.BSH_Common_Event_ProgramAborted","val":"BSH.Common.EnumType.EventPresentState.Present"},
+              {"id":"$washer.events.BSH_Common_Event_NewThing","val":"BSH.Common.EnumType.EventPresentState.Present"}
+            ]""",
+        )
+        assertEquals(
+            listOf(
+                Meldung("Waschmaschine", "Programm abgebrochen", Severity.Error),
+                Meldung("Waschmaschine", "New Thing", Severity.Warning),
+            ),
+            client.messages(),
+        )
+    }
+
+    @Test fun device_without_name_falls_back_to_the_serial() = runTest {
+        val event = "$dishwasher.events.Dishcare_Dishwasher_Event_RinseAidNearlyEmpty"
+        val client = client(
+            """["$event"]""",
+            "[]",
+            """[{"id":"$event","val":"BSH.Common.EnumType.EventPresentState.Present"}]""",
+        )
+        assertEquals(listOf(Meldung("014050538281000300", "Klarspüler fast leer", Severity.Warning)), client.messages())
+    }
+
+    @Test fun appliance_name_strips_the_model_token() = runTest {
+        assertEquals("Waschmaschine", applianceName("Waschmaschine WAV28G43"))
+        assertEquals("Waschmaschine", applianceName("Waschmaschine"))
+    }
+}
+
 class AppliancePhaseTest {
 
     @Test
