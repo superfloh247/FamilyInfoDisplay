@@ -25,7 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import de.florian500.familyinfo.data.HomeMaticError
+import de.florian500.familyinfo.data.Meldung
 import de.florian500.familyinfo.ui.tiles.FamilyTile
 import de.florian500.familyinfo.ui.tiles.TileHost
 import de.florian500.familyinfo.ui.theme.AppBackground
@@ -34,9 +34,9 @@ import de.florian500.familyinfo.ui.theme.TextSecondary
 /** One tile in a column: hidden tiles take no space, animated ones fade in/out. */
 data class TileSlot(val tile: FamilyTile, val visible: Boolean = true, val animated: Boolean = false)
 
-/** Left column (spec §7.1): HomeMatic-Meldungen above weather + calendar. */
-fun leftSlots(host: TileHost, hidden: Set<String>, faultsActive: Boolean): List<TileSlot> = listOf(
-    TileSlot(host.faults, visible = faultsActive, animated = true),
+/** Left column (spec §7.1): Meldungen above weather + calendar. */
+fun leftSlots(host: TileHost, hidden: Set<String>, meldungenActive: Boolean): List<TileSlot> = listOf(
+    TileSlot(host.meldungen, visible = meldungenActive, animated = true),
     TileSlot(host.weather, visible = host.weather.id !in hidden),
     TileSlot(host.calendar, visible = host.calendar.id !in hidden),
 )
@@ -68,7 +68,7 @@ private fun ColumnScope.TileStack(slots: List<TileSlot>) {
  */
 @Composable
 fun HomeScreen(host: TileHost, hidden: Set<String>, onOpenSettings: () -> Unit) {
-    val faultsActive = host.faults.poller.value.collectAsStateWithLifecycle(emptyList<HomeMaticError>()).value.isNotEmpty()
+    val meldungenActive = host.meldungen.poller.value.collectAsStateWithLifecycle(emptyList<Meldung>()).value.isNotEmpty()
     val devicesRunning = host.devices.map {
         it.poller.value.collectAsStateWithLifecycle(null).value?.running == true
     }
@@ -93,7 +93,7 @@ fun HomeScreen(host: TileHost, hidden: Set<String>, onOpenSettings: () -> Unit) 
                         .fillMaxHeight(),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    TileStack(leftSlots(host, hidden, faultsActive))
+                    TileStack(leftSlots(host, hidden, meldungenActive))
                 }
                 if (right.any { it.visible }) {
                     Column(

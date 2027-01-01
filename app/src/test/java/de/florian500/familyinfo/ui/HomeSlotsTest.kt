@@ -2,12 +2,12 @@ package de.florian500.familyinfo.ui
 
 import androidx.compose.runtime.Composable
 import de.florian500.familyinfo.data.DeviceStatus
-import de.florian500.familyinfo.data.HomeMaticError
+import de.florian500.familyinfo.data.Meldung
 import de.florian500.familyinfo.data.OpenMeteoClient
 import de.florian500.familyinfo.data.Poller
 import de.florian500.familyinfo.data.WeatherController
 import de.florian500.familyinfo.ui.tiles.FamilyTile
-import de.florian500.familyinfo.ui.tiles.HomeMaticTile
+import de.florian500.familyinfo.ui.tiles.MeldungenTile
 import de.florian500.familyinfo.ui.tiles.ProgressTile
 import de.florian500.familyinfo.ui.tiles.TileHost
 import org.junit.Assert.assertEquals
@@ -23,7 +23,7 @@ private fun stubHost(): TileHost = TileHost(
     weather = StubTile("weather"),
     calendar = StubTile("calendar"),
     sportwetter = StubTile("sportwetter"),
-    faults = HomeMaticTile(Poller(emptyList<HomeMaticError>(), { 0L }, { emptyList() }, { _, cur -> cur })),
+    meldungen = MeldungenTile(Poller(emptyList<Meldung>(), { 0L }, { emptyList() }, { _, cur -> cur })),
     devices = listOf(
         ProgressTile("printer", "3D-Drucker", 0, Poller<DeviceStatus?>(null, { 0L }, { null }, { _, cur -> cur })),
         ProgressTile("washer", "Waschmaschine", 0, Poller<DeviceStatus?>(null, { 0L }, { null }, { _, cur -> cur })),
@@ -32,16 +32,16 @@ private fun stubHost(): TileHost = TileHost(
 )
 
 class HomeSlotsTest {
-    @Test fun faults_slot_is_animated_and_only_visible_with_faults() {
-        val slots = leftSlots(stubHost(), emptySet(), faultsActive = false)
-        assertEquals("fehler", slots.first().tile.id)
+    @Test fun meldungen_slot_is_animated_and_only_visible_with_messages() {
+        val slots = leftSlots(stubHost(), emptySet(), meldungenActive = false)
+        assertEquals("meldungen", slots.first().tile.id)
         assertEquals(false, slots.first().visible)
         assertEquals(true, slots.first().animated)
     }
 
-    @Test fun hidden_weather_leaves_faults_and_calendar_in_the_left_column() {
-        val ids = leftSlots(stubHost(), setOf("weather"), faultsActive = true).filter { it.visible }.map { it.tile.id }
-        assertEquals(listOf("fehler", "calendar"), ids)
+    @Test fun hidden_weather_leaves_meldungen_and_calendar_in_the_left_column() {
+        val ids = leftSlots(stubHost(), setOf("weather"), meldungenActive = true).filter { it.visible }.map { it.tile.id }
+        assertEquals(listOf("meldungen", "calendar"), ids)
     }
 
     @Test fun right_column_is_empty_when_sportwetter_hidden_and_nothing_runs() {

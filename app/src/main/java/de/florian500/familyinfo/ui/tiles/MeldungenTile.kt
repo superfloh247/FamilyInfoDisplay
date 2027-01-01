@@ -10,37 +10,36 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import de.florian500.familyinfo.data.HomeMaticError
-import de.florian500.familyinfo.data.HomeMaticErrorKind
+import de.florian500.familyinfo.data.Meldung
 import de.florian500.familyinfo.data.Poller
+import de.florian500.familyinfo.data.Severity
 import de.florian500.familyinfo.ui.theme.Alert
 import de.florian500.familyinfo.ui.theme.TextSecondary
 import de.florian500.familyinfo.ui.theme.Warn
 
-/** HomeMatic-Meldungen tile: active HomeMatic faults (unreachable, battery, thermostat valve). Empty means hidden. */
-class HomeMaticTile(val poller: Poller<List<HomeMaticError>>) : FamilyTile {
-    override val id = "fehler"
-    override val title = "HomeMatic-Meldungen"
+/** Meldungen tile: HomeMatic faults and HomeConnect notifications. Empty means hidden. */
+class MeldungenTile(val poller: Poller<List<Meldung>>) : FamilyTile {
+    override val id = "meldungen"
+    override val title = "Meldungen"
 
     @Composable
     override fun render() {
-        val errors = poller.value.collectAsStateWithLifecycle(emptyList()).value
+        val messages = poller.value.collectAsStateWithLifecycle(emptyList()).value
         Panel(modifier = Modifier.fillMaxWidth(), title = title) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.padding(top = 8.dp),
             ) {
-                errors.take(MAX_LINES).forEach { error ->
-                    val device = if (error.type != null) "${error.device} (${error.type})" else error.device
+                messages.take(MAX_LINES).forEach { message ->
                     Text(
-                        text = "$device: ${error.label()}",
-                        color = colorFor(error.kind),
+                        text = "${message.device}: ${message.text}",
+                        color = colorFor(message.severity),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                if (errors.size > MAX_LINES) {
+                if (messages.size > MAX_LINES) {
                     Text(
-                        text = "+ ${errors.size - MAX_LINES} weitere",
+                        text = "+ ${messages.size - MAX_LINES} weitere",
                         color = TextSecondary,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -49,9 +48,9 @@ class HomeMaticTile(val poller: Poller<List<HomeMaticError>>) : FamilyTile {
         }
     }
 
-    private fun colorFor(kind: HomeMaticErrorKind) = when (kind) {
-        HomeMaticErrorKind.Unreachable, HomeMaticErrorKind.BatteryEmpty -> Alert
-        HomeMaticErrorKind.BatteryWeak, HomeMaticErrorKind.ThermostatFault -> Warn
+    private fun colorFor(severity: Severity) = when (severity) {
+        Severity.Error -> Alert
+        Severity.Warning -> Warn
     }
 
     private companion object {

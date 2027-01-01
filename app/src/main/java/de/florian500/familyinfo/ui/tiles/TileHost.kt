@@ -6,20 +6,21 @@ import de.florian500.familyinfo.data.DeviceStatus
 import de.florian500.familyinfo.data.GeoPoint
 import de.florian500.familyinfo.data.HomeConnectClient
 import de.florian500.familyinfo.data.HomeMaticClient
-import de.florian500.familyinfo.data.HomeMaticError
+import de.florian500.familyinfo.data.Meldung
 import de.florian500.familyinfo.data.OpenMeteoClient
 import de.florian500.familyinfo.data.Poller
 import de.florian500.familyinfo.data.SettingsRepository
 import de.florian500.familyinfo.data.WeatherController
+import de.florian500.familyinfo.data.meldungen
 import kotlinx.coroutines.CoroutineScope
 
 private const val PRINTER_ID = "bambulab.0.01S00C341100322"
 private const val WASHER_ID = "homeconnect.0.BOSCH-WAV28G43-68A40E96C704"
 private const val DISHWASHER_ID = "homeconnect.0.014050538281000300"
 
-/** Devices are read every minute, HomeMatic faults every 10 minutes. */
+/** Devices are read every minute, Meldungen (HomeMatic + HomeConnect) every 10 minutes. */
 private const val DEVICE_DELAY_MS = 60_000L
-private const val FAULT_DELAY_MS = 600_000L
+private const val MELDUNGEN_DELAY_MS = 600_000L
 
 /**
  * Everything the home screen shows, owned by MainActivity instead of a global registry.
@@ -30,7 +31,7 @@ class TileHost(
     val weather: FamilyTile,
     val calendar: FamilyTile,
     val sportwetter: FamilyTile,
-    val faults: HomeMaticTile,
+    val meldungen: MeldungenTile,
     val devices: List<ProgressTile>,
 ) {
     /** Toggleable tiles in display order (spec §7.1): weather, calendar, sportwetter. */
@@ -38,7 +39,7 @@ class TileHost(
 
     fun start(scope: CoroutineScope, location: GeoPoint?) {
         weatherController.start(scope, location)
-        faults.poller.start(scope)
+        meldungen.poller.start(scope)
         devices.forEach { it.poller.start(scope) }
     }
 }
@@ -62,12 +63,12 @@ fun productionTileHost(settingsRepo: SettingsRepository, calendar: FamilyTile): 
         weather = WeatherTile(weatherController),
         calendar = calendar,
         sportwetter = SportwetterTile(settingsRepo.sportMode),
-        faults = HomeMaticTile(
-            // Stale faults are better than an empty tile, so a failed fetch keeps the last errors.
-            poller = Poller<List<HomeMaticError>>(
+        meldungen = MeldungenTile(
+            // A source that cannot be read keeps the last combined list, so the other source's messages stay visible.
+            poller = Poller<List<Meldung>>(
                 emptyList(),
-                { FAULT_DELAY_MS },
-                { homeMatic.errors() },
+                { MELDUNGEN_DELAY_MS },
+                { meldungen(homeMatic.errors(), homeConnect.messages()) },
                 { _, current -> current },
             ),
         ),
