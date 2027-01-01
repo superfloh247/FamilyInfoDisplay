@@ -42,7 +42,8 @@ A shared family info display on one tablet: weather, today's/tomorrow's appointm
 
 ### 7.1 Tile framework
 - Layout (fixed, 2 columns, width ratio 1.618 : 1 — golden section, column 1 wider):
-  - Column 1: HomeMatic-Meldungen tile on top (only while HomeMatic faults are active, §7.9), weather tile below
+  - Column 1: Meldungen tile on top (HomeMatic faults + HomeConnect notifications, only while messages
+    are active, §7.9), weather tile below
     (~1/3 of column height), calendar tile below (scrollable, fills the rest)
   - Column 2: appliance tiles (only while a device is running, §7.8) above the Sportwetter WebView, which fills the rest
 - Each topic = a tile entry (id, title, content builder, default-visible) in a central list
@@ -113,8 +114,10 @@ A shared family info display on one tablet: weather, today's/tomorrow's appointm
 - Device ids live in `TileRegistry.appliances`; they are not part of `TileRegistry.all`, so they are
   not offered as settings toggles (visibility is driven by the device, not by the user)
 
-### 7.9 HomeMatic-Meldungen tile (HomeMatic-Störungen)
-- Source: ioBroker `hm-rpc` adapter via the `restful` adapter on the LAN (`http://maxi:8087`)
+### 7.9 Meldungen tile (HomeMatic-Störungen + HomeConnect-Meldungen)
+- Source: ioBroker `hm-rpc` and `homeconnect` adapters via the `restful` adapter on the LAN (`http://maxi:8087`)
+- Both sources are combined into one list (`Meldung(device, text, severity)`): errors first, then device,
+  then text, duplicates dropped; one line per message, up to 4 lines plus `+ n weitere`
 - One `GET /search?pattern=hm-rpc.*` lists all state ids; the tile keeps only the error suffixes
   `UNREACH`, `LOWBAT`/`LOW_BAT`, `FAULT_REPORTING`, `BATTERY_STATE`, `OPERATING_VOLTAGE` and reads them
   with one `GET /getBulk/<ids>/`. Device names come from `GET /objects?pattern=hm-rpc.*`
@@ -126,14 +129,25 @@ A shared family info display on one tablet: weather, today's/tomorrow's appointm
 - Each line names the device type when ioBroker's object name carries one, e.g. `Bad (Thermostat): nicht
   erreichbar`; Homematic IP objects have no device name or type, so those lines show only the serial
 - `STICKY_UNREACH` is deliberately ignored: it stays `true` after a device becomes reachable again
-- Empty state: no errors means the tile is **hidden** — it fades in when the first fault appears and
+- Empty state: no messages means the tile is **hidden** — it fades in when the first message appears and
   fades out when the last one is gone (`AnimatedVisibility` + `fadeIn`/`fadeOut`), like the appliance tiles;
-  errors use `Warn` (battery, valve) and `Alert` (unreachable, empty battery)
+  errors use `Alert`, hints use `Warn`
 - Homematic IP devices (`hm-rpc.1`) have no device name in ioBroker, so they fall back to the serial
-- Refresh: every 10 minutes; a failed fetch keeps the last known errors instead of hiding the tile
+- HomeConnect notifications are the adapter's `events.<Event>` states: one
+  `GET /search?pattern=homeconnect.*` keeps the ids whose fourth segment is `events`, one
+  `GET /getBulk/<ids>/` reads them, and only `BSH.Common.EnumType.EventPresentState.Present` counts.
+  Device names come from `<device>.general.name` ("Waschmaschine WAV28G43" → "Waschmaschine"), fetched
+  once per device and cached; a device without a name shows its serial.
+- HomeConnect labels: `ProgramAborted` → `Programm abgebrochen` as an error (`Alert`);
+  `ProgramFinished` → `Programm fertig`, `SaltNearlyEmpty` → `Salz fast leer`,
+  `RinseAidNearlyEmpty` → `Klarspüler fast leer`, `SmartFilterCleaningReminder` → `Filter reinigen`,
+  `MachineCareAndFilterCleaningReminder` → `Maschinenpflege / Filter reinigen` as hints (`Warn`).
+  An event the adapter adds later shows its name (camel case split) as a hint.
+- Refresh: every 10 minutes for both sources; a failed fetch keeps the last known messages instead of
+  hiding the tile, so an unreachable source never clears the other source's messages
 - Placed in column 1 above the weather tile, as wide as it and only as tall as its content.
-  Not part of `TileRegistry.all` (id `fehler` lives in `TileRegistry.homeMaticTile`), so it is not
-  offered as a settings toggle — visibility is driven by the faults, not by the user
+  Not part of `TileRegistry.all` (id `meldungen` lives in `TileHost.meldungen`), so it is not
+  offered as a settings toggle — visibility is driven by the messages, not by the user
 
 ## 8. Data
 - Tile visibility, weather location, settings: DataStore (local)
