@@ -132,6 +132,16 @@ class HomeConnectMessagesTest {
         assertEquals(listOf(Meldung("014050538281000300", "Klarspüler fast leer", Severity.Warning)), client.messages())
     }
 
+    @Test fun blank_device_name_falls_back_to_the_serial() = runTest {
+        val event = "$dishwasher.events.Dishcare_Dishwasher_Event_RinseAidNearlyEmpty"
+        val client = client(
+            """["$event"]""",
+            """[{"id":"$dishwasher.general.name","val":"   "}]""",
+            """[{"id":"$event","val":"BSH.Common.EnumType.EventPresentState.Present"}]""",
+        )
+        assertEquals(listOf(Meldung("014050538281000300", "Klarspüler fast leer", Severity.Warning)), client.messages())
+    }
+
     @Test fun appliance_name_strips_the_model_token() = runTest {
         assertEquals("Waschmaschine", applianceName("Waschmaschine WAV28G43"))
         assertEquals("Waschmaschine", applianceName("Waschmaschine"))

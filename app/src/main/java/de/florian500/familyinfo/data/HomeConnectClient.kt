@@ -43,7 +43,7 @@ class HomeConnectClient(
             val fetched = lenientJson.decodeFromString<List<BulkEntry>>(
                 fetchText("$baseUrl/getBulk/${missing.joinToString(",") { "$it.general.name" }}/"),
             )
-            names += fetched.filter { it.value.text().isNotEmpty() }
+            names += fetched.filter { it.value.text().trim().isNotEmpty() }
                 .associate { it.id.substringBefore(".general.name") to it.value.text() }
         }
 
